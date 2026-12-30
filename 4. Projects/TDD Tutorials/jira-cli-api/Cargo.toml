@@ -1,0 +1,28 @@
+[package]
+name = "my-jira"
+version = "0.2.0"
+edition = "2021"
+rust-version = "1.89"
+
+[[bin]]
+name = "jira"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+ellipse = "0.2.0"
+itertools = "0.10.3"
+clearscreen = "1.0.10"
+thiserror = "2"
+clap = { version = "4", features = ["derive"] }
+anstyle = "1"
+anstream = "0.6"
+axum = "0.7"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "signal", "macros"] }
+
+[dev-dependencies]
+tempfile = "3.3.0"
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"

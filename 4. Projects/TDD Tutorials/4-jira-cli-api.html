@@ -1,0 +1,1630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One Jira, two front ends: a CLI and an API</title>
+<meta name="claude:search" content="One Jira, two front ends: a CLI and an API. You take the finished terminal app from tutorial 1 and grow a second version. It gains priorities, filters, search, scriptable commands and a JSON API, all from one program and one set of rules.">
+<style>
+:root{--bg:#f6f8f7;--panel:#fff;--ink:#18211f;--soft:#54625e;--line:#d5dcd9;--accent:#1f5f8b;--code:#eef2f1;--red:#b3261e;--redbg:#fdf0ee;--green:#1c7043;--greenbg:#edf7f1;--amber:#8a5a00;--k:#8c2f6b;--s:#2c6e36;--t:#1f5f8b;--n:#9a4a00;--c:#66746f;--m:#6a45b0;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#121817;--panel:#19211f;--ink:#e4ebe8;--soft:#9fb0aa;--line:#2f3b38;--accent:#7cb9e3;--code:#1b2422;--red:#ff9a8f;--redbg:#2b1a18;--green:#7fd3a2;--greenbg:#15271d;--amber:#e7b659;--k:#ec94c8;--s:#97d39a;--t:#8cc5ec;--n:#f0ae72;--c:#8b9c96;--m:#bfa2f5;color-scheme:dark}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:1.5rem}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif}
+a{color:var(--accent)}
+a:focus-visible,pre:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.top{border-bottom:1px solid var(--line);padding:.8rem 1.5rem;display:flex;gap:1.4rem;flex-wrap:wrap;font-size:.92rem}
+.top a{text-decoration:none}.top a[aria-current]{color:var(--ink);font-weight:600}
+.wrap{display:grid;grid-template-columns:17rem minmax(0,50rem);gap:3.5rem;max-width:76rem;margin:0 auto;padding:0 1.5rem 6rem}
+nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:2.2rem 0;font-size:.88rem;line-height:1.4}
+nav.toc ul{list-style:none;margin:0;padding:0}nav.toc a{display:block;padding:.22rem 0;text-decoration:none;color:var(--soft)}
+nav.toc a:hover{color:var(--accent)}nav.toc .l2{margin-top:.7rem}nav.toc .l2 a{color:var(--ink);font-weight:600}nav.toc .l3{padding-left:.8rem}
+nav.toc summary{display:none}
+h1{font-size:clamp(2rem,4.5vw,2.9rem);line-height:1.12;letter-spacing:-.02em;margin:2.4rem 0 1rem;text-wrap:balance}
+.lede{font-size:1.18rem;color:var(--soft);margin:0 0 1.2rem}.folders{font-size:.95rem;border-block:1px solid var(--line);padding:.8rem 0;margin:0 0 2rem}
+h2{font-size:1.75rem;line-height:1.2;letter-spacing:-.01em;margin:4rem 0 1rem;padding-top:1.4rem;border-top:2px solid var(--ink);text-wrap:balance}
+h3{font-size:1.25rem;margin:2.4rem 0 .6rem;line-height:1.3}h4{margin:1.6rem 0 .4rem}
+p,ul,ol{margin:0 0 1rem}li{margin:.25rem 0}
+code,pre{font-family:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace}
+:not(pre)>code{font-size:.86em;background:var(--code);border-radius:3px;padding:.1em .3em;overflow-wrap:anywhere}
+h1 code,h2 code,h3 code{background:none!important;padding:0!important}
+figure{margin:1.2rem 0;border:1px solid var(--line);border-radius:6px;background:var(--panel);overflow:hidden}
+figcaption{display:flex;flex-wrap:wrap;gap:.2rem .9rem;align-items:baseline;padding:.45rem .9rem;border-bottom:1px solid var(--line);font-size:.84rem;color:var(--soft)}
+figcaption b{color:var(--ink);font-family:ui-monospace,"SF Mono",Menlo,monospace;font-weight:600}
+pre{margin:0;padding:.9rem;overflow-x:auto;font-size:.82rem;line-height:1.55;tab-size:4}
+pre i{font-style:normal}.k{color:var(--k)}.s{color:var(--s)}.t{color:var(--t)}.n{color:var(--n)}.c{color:var(--c);font-style:italic!important}.m{color:var(--m)}.a{color:var(--n)}.l{color:var(--n)}
+.run.red{background:var(--redbg);border-color:var(--red)}.run.green{background:var(--greenbg);border-color:var(--green)}
+.run figcaption{border:0;padding-bottom:0}.run.red b{color:var(--red)}.run.green b{color:var(--green)}.run code{background:none!important}
+.run pre{white-space:pre-wrap;overflow-wrap:anywhere}
+aside{margin:1.5rem 0;padding:1rem 1.2rem .3rem;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+aside .lab{margin:0;font-size:.82rem;font-weight:600;color:var(--accent)}aside .ttl{font-weight:600;margin:0 0 .5rem}
+aside.warn .lab{color:var(--red)}aside.differs .lab{color:var(--amber)}aside.try .lab{color:var(--green)}
+aside figure{margin:.8rem 0}
+.tw{overflow-x:auto;margin:0 0 1.2rem}table{border-collapse:collapse;width:100%;font-size:.93rem}th,td{text-align:left;vertical-align:top;padding:.5rem .8rem .5rem 0;border-bottom:1px solid var(--line)}
+.dia{padding:1rem;background:var(--panel)}.dia svg{width:100%;height:auto;display:block}.dia text{font:13px ui-monospace,Menlo,monospace;fill:var(--ink)}.dia .sm{font-size:11.5px;fill:var(--soft)}.dia rect{fill:var(--code);stroke:var(--soft)}.dia .hot rect,.dia rect.hot{stroke:var(--accent);stroke-width:2}.dia path{stroke:var(--soft);fill:none;stroke-width:1.5}.dia marker path{fill:var(--soft);stroke:none}
+@media(max-width:60rem){.wrap{display:block}nav.toc{position:static;max-height:none;padding:1rem 0 0}nav.toc summary{display:list-item;font-weight:600;cursor:pointer}}
+@media print{nav.toc,.top{display:none}.wrap{display:block}pre{white-space:pre-wrap}}
+</style>
+</head>
+<body>
+<div class="top"><a href="index.html">All tutorials</a><a href="1-jira-cli.html">1. Jira CLI</a><a href="2-stackoverflow-axum.html">2. Axum API</a><a href="3-auth-microservices.html">3. gRPC microservices</a><a href="4-jira-cli-api.html" aria-current="page">4. Jira CLI + API</a></div>
+<div class="wrap">
+<nav class="toc" aria-label="Contents"><details open><summary>Contents</summary><ul><li class="l2"><a href="#what-you-will-build">What you will build</a></li><li class="l2"><a href="#1-start-from-version-1">1. Start from version 1</a></li><li class="l3"><a href="#split-the-program-into-a-library-and-a-binary">Split the program into a library and a binary</a></li><li class="l2"><a href="#2-make-the-database-safe-to-share">2. Make the database safe to share</a></li><li class="l3"><a href="#red-can-it-cross-threads-at-all">Red: can it cross threads at all?</a></li><li class="l3"><a href="#green-ask-for-it-in-the-trait">Green: ask for it in the trait</a></li><li class="l3"><a href="#red-two-writers-at-once">Red: two writers at once</a></li><li class="l3"><a href="#green-lock-the-file-around-each-change">Green: lock the file around each change</a></li><li class="l3"><a href="#red-a-reader-in-the-middle-of-a-write">Red: a reader in the middle of a write</a></li><li class="l3"><a href="#green-write-elsewhere-then-rename">Green: write elsewhere, then rename</a></li><li class="l2"><a href="#3-errors-that-both-front-ends-understand">3. Errors that both front ends understand</a></li><li class="l2"><a href="#4-add-priorities-without-breaking-old-files">4. Add priorities without breaking old files</a></li><li class="l2"><a href="#5-ask-questions-filters-and-search">5. Ask questions: filters and search</a></li><li class="l2"><a href="#6-create-and-edit">6. Create and edit</a></li><li class="l2"><a href="#7-the-command-line">7. The command line</a></li><li class="l3"><a href="#red-test-the-parsing-and-the-output">Red: test the parsing and the output</a></li><li class="l3"><a href="#green-describe-the-commands-as-types">Green: describe the commands as types</a></li><li class="l2"><a href="#8-the-api">8. The API</a></li><li class="l2"><a href="#9-join-them-in-one-program">9. Join them in one program</a></li><li class="l3"><a href="#red-the-menu-must-notice-when-input-ends">Red: the menu must notice when input ends</a></li><li class="l3"><a href="#red-test-the-real-program">Red: test the real program</a></li><li class="l2"><a href="#10-try-it">10. Try it</a></li><li class="l2"><a href="#11-what-you-learned">11. What you learned</a></li></ul></details></nav>
+<main><h1>One Jira, two front ends: a CLI and an API</h1><p class="lede">You take the finished terminal app from tutorial 1 and grow a second version. It gains priorities, filters, search, scriptable commands and a JSON API, all from one program and one set of rules.</p><p class="folders">Finished code: <code>jira-cli-api/</code>, next to this file. It starts from <code>jira-cli/</code>, which stays as it was.</p>
+<h2 id="what-you-will-build">What you will build</h2>
+<p>One program, <code>jira</code>, that you can use in three ways:</p>
+<figure class="code"><figcaption><span>Terminal</span></figcaption><pre tabindex="0"><code>jira                                     the menus from tutorial 1
+jira epic add &quot;Launch&quot; --priority high   one command, then exit
+jira serve                               an HTTP API on port 3000</code></pre></figure>
+<p>All three use the same <code>data/db.json</code>, even at the same time. An epic added on the command line shows up in the API at once.</p>
+<div class="tw"><table><thead><tr><th>Layer</th><th>Files</th><th>Job</th></tr></thead><tbody><tr><td>Front ends</td><td><code>menu.rs</code>, <code>cli.rs</code>, <code>api.rs</code></td><td>Turn keys, arguments or HTTP requests into calls, and results into text or JSON</td></tr><tr><td>Core</td><td><code>db.rs</code>, <code>queries.rs</code>, <code>changes.rs</code>, <code>error.rs</code></td><td>Every rule about epics and stories</td></tr><tr><td>Data</td><td><code>models.rs</code></td><td>The types that are stored</td></tr></tbody></table></div>
+<aside class="theory"><p class="lab">Theory</p><p class="ttl">A core with adapters around it</p><p>The front ends never touch the file and never decide what is allowed. They only translate. This is often called <strong>ports and adapters</strong>, or hexagonal architecture. The test of it is simple: could you add a third front end without editing the core? You are about to find out, because tutorial 1's core was written before anyone thought of an API.</p></aside>
+<p>You need tutorial 1 finished. Tutorial 2 helps with the Axum parts, though each idea is recalled here.</p>
+<h2 id="1-start-from-version-1">1. Start from version 1</h2>
+<p>Copy the project as it was at the end of part 10, so that version 1 stays intact. If you went on to add Redis in part 11, copy the finished <code>jira-cli/</code> folder instead.</p>
+<figure class="code"><figcaption><span>Terminal</span></figcaption><pre tabindex="0"><code>cp -R my-jira my-jira-api
+cd my-jira-api
+cargo test</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test</code></figcaption><pre tabindex="0">test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<p>Those 29 tests are your <strong>safety net</strong>. You are about to rearrange code that works, and they will tell you if you break it.</p>
+<h3 id="split-the-program-into-a-library-and-a-binary">Split the program into a library and a binary</h3>
+<p>An integration test can only call code that lives in a <strong>library</strong> crate. So nearly everything moves to <code>lib.rs</code>, and <code>main.rs</code> becomes a thin starter. The new dependencies are for later parts.</p>
+<figure class="code"><figcaption><b>Cargo.toml</b><span>write the whole file</span></figcaption><pre tabindex="0"><code>[package]
+name = <i class="s">&quot;my-jira&quot;</i>
+version = <i class="s">&quot;0.2.0&quot;</i>
+edition = <i class="s">&quot;2021&quot;</i>
+rust-version = <i class="s">&quot;1.89&quot;</i>
+
+[[bin]]
+name = <i class="s">&quot;jira&quot;</i>
+path = <i class="s">&quot;src/main.rs&quot;</i>
+
+[dependencies]
+anyhow = <i class="s">&quot;1.0&quot;</i>
+serde = { version = <i class="s">&quot;1.0&quot;</i>, features = [<i class="s">&quot;derive&quot;</i>] }
+serde_json = <i class="s">&quot;1.0&quot;</i>
+ellipse = <i class="s">&quot;0.2.0&quot;</i>
+itertools = <i class="s">&quot;0.10.3&quot;</i>
+clearscreen = <i class="s">&quot;1.0.10&quot;</i>
+thiserror = <i class="s">&quot;2&quot;</i>
+clap = { version = <i class="s">&quot;4&quot;</i>, features = [<i class="s">&quot;derive&quot;</i>] }
+anstyle = <i class="s">&quot;1&quot;</i>
+anstream = <i class="s">&quot;0.6&quot;</i>
+axum = <i class="s">&quot;0.7&quot;</i>
+tokio = { version = <i class="s">&quot;1&quot;</i>, features = [<i class="s">&quot;rt-multi-thread&quot;</i>, <i class="s">&quot;net&quot;</i>, <i class="s">&quot;signal&quot;</i>, <i class="s">&quot;macros&quot;</i>] }
+
+[dev-dependencies]
+tempfile = <i class="s">&quot;3.3.0&quot;</i>
+tower = { version = <i class="s">&quot;0.5&quot;</i>, features = [<i class="s">&quot;util&quot;</i>] }
+http-body-util = <i class="s">&quot;0.1&quot;</i></code></pre></figure>
+<figure class="code"><figcaption><b>src/lib.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">pub</i> <i class="k">mod</i> db;
+<i class="k">mod</i> io_utils;
+<i class="k">pub</i> <i class="k">mod</i> menu;
+<i class="k">pub</i> <i class="k">mod</i> models;
+<i class="k">mod</i> navigator;
+<i class="k">mod</i> ui;</code></pre></figure>
+<p>The old <code>main</code> function becomes <code>menu::run</code>. Its loop is unchanged.</p>
+<figure class="code"><figcaption><b>src/menu.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> std::rc::<i class="t">Rc</i>;
+
+<i class="k">use</i> <i class="k">crate</i>::{
+    db::<i class="t">JiraDatabase</i>,
+    io_utils::{get_user_input, wait_for_key_press},
+    navigator::<i class="t">Navigator</i>,
+};
+
+<i class="k">pub</i> <i class="k">fn</i> <i class="f">run</i>(db: <i class="t">JiraDatabase</i>) {
+    <i class="k">let</i> <i class="k">mut</i> navigator = <i class="t">Navigator</i>::<i class="f">new</i>(<i class="t">Rc</i>::<i class="f">new</i>(db));
+
+    <i class="k">while</i> <i class="k">let</i> <i class="t">Some</i>(page) = navigator.<i class="f">get_current_page</i>() {
+        clearscreen::<i class="f">clear</i>().<i class="f">unwrap</i>();
+
+        <i class="k">if</i> <i class="k">let</i> <i class="t">Err</i>(error) = page.<i class="f">draw_page</i>() {
+            <i class="f">report</i>(<i class="s">&quot;Error rendering page&quot;</i>, error);
+        }
+
+        <i class="k">let</i> input = <i class="f">get_user_input</i>();
+        <i class="k">match</i> page.<i class="f">handle_input</i>(input.<i class="f">trim</i>()) {
+            <i class="t">Ok</i>(<i class="t">Some</i>(action)) =&gt; {
+                <i class="k">if</i> <i class="k">let</i> <i class="t">Err</i>(error) = navigator.<i class="f">handle_action</i>(action) {
+                    <i class="f">report</i>(<i class="s">&quot;Error handling user input&quot;</i>, error);
+                }
+            }
+            <i class="t">Ok</i>(<i class="t">None</i>) =&gt; {}
+            <i class="t">Err</i>(error) =&gt; <i class="f">report</i>(<i class="s">&quot;Error getting user input&quot;</i>, error),
+        }
+    }
+}
+
+<i class="k">fn</i> <i class="f">report</i>(what: &amp;str, error: anyhow::<i class="t">Error</i>) {
+    <i class="m">println!</i>(<i class="s">&quot;{what}: {error:#}\nPress Enter to continue...&quot;</i>);
+    <i class="f">wait_for_key_press</i>();
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/main.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> my_jira::{db::<i class="t">JiraDatabase</i>, menu};
+
+<i class="k">fn</i> <i class="f">main</i>() {
+    menu::<i class="f">run</i>(<i class="t">JiraDatabase</i>::<i class="f">new</i>(<i class="s">&quot;./data/db.json&quot;</i>.<i class="f">to_owned</i>()));
+}</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test</code></figcaption><pre tabindex="0">test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<p>This was a pure <strong>refactor</strong>: the structure changed, the behaviour didn't, and no test had to be edited.</p>
+<h2 id="2-make-the-database-safe-to-share">2. Make the database safe to share</h2>
+<p>A web server answers requests on several threads at once. Version 1 only ever had one user at one keyboard.</p>
+<h3 id="red-can-it-cross-threads-at-all">Red: can it cross threads at all?</h3>
+<figure class="code"><figcaption><b>src/db.rs</b><span>add at the end of <code>mod tests</code></span></figcaption><pre tabindex="0"><code>    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">the_database_should_be_shareable_between_threads</i>() {
+        <i class="k">fn</i> check&lt;<i class="t">T</i>: <i class="t">Send</i> + <i class="t">Sync</i>&gt;() {}
+        check::&lt;<i class="t">JiraDatabase</i>&gt;();
+    }</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test</code></figcaption><pre tabindex="0">error[E0277]: `(dyn db::Database + &#x27;static)` cannot be sent between threads safely
+error[E0277]: `(dyn db::Database + &#x27;static)` cannot be shared between threads safely
+error: could not compile `my-jira` (lib test) due to 2 previous errors</pre></figure>
+<p>The test never runs anything. If it compiles, it passes. <code>Send</code> means a value may move to another thread, and <code>Sync</code> means several threads may use it through a shared reference. <code>Box&lt;dyn Database&gt;</code> promises neither, so the compiler refuses.</p>
+<h3 id="green-ask-for-it-in-the-trait">Green: ask for it in the trait</h3>
+<figure class="code"><figcaption><b>src/db.rs</b><span>replace <code>pub trait Database</code></span></figcaption><pre tabindex="0"><code><i class="k">pub</i> <i class="k">trait</i> <i class="t">Database</i>: <i class="t">Send</i> + <i class="t">Sync</i> {
+    <i class="k">fn</i> <i class="f">read_db</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">DBState</i>&gt;;
+    <i class="k">fn</i> <i class="f">write_db</i>(&amp;<i class="k">self</i>, db_state: &amp;<i class="t">DBState</i>) -&gt; <i class="t">Result</i>&lt;()&gt;;
+}</code></pre></figure>
+<p><code>Send + Sync</code> are now <strong>supertraits</strong>: every <code>Database</code> must have them. The mock doesn't, because <code>RefCell</code> tracks borrows without any locking. Swap it for a <code>Mutex</code>, which does the same job safely across threads. An empty state is needed there too, so let <code>DBState</code> derive <code>Default</code>.</p>
+<figure class="code"><figcaption><b>src/db.rs</b><span>replace <code>pub mod test_utils</code></span></figcaption><pre tabindex="0"><code><i class="k">pub</i> <i class="k">mod</i> test_utils {
+    <i class="k">use</i> <i class="k">super</i>::*;
+    <i class="k">use</i> std::sync::<i class="t">Mutex</i>;
+
+    <i class="a">#[derive(Default)]</i>
+    <i class="k">pub</i> <i class="k">struct</i> <i class="t">MockDB</i> {
+        state: <i class="t">Mutex</i>&lt;<i class="t">DBState</i>&gt;,
+    }
+
+    <i class="k">impl</i> <i class="t">Database</i> <i class="k">for</i> <i class="t">MockDB</i> {
+        <i class="k">fn</i> <i class="f">read_db</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">DBState</i>&gt; {
+            <i class="t">Ok</i>(<i class="k">self</i>.state.<i class="f">lock</i>().<i class="f">unwrap</i>().<i class="f">clone</i>())
+        }
+
+        <i class="k">fn</i> <i class="f">write_db</i>(&amp;<i class="k">self</i>, db_state: &amp;<i class="t">DBState</i>) -&gt; <i class="t">Result</i>&lt;()&gt; {
+            *<i class="k">self</i>.state.<i class="f">lock</i>().<i class="f">unwrap</i>() = db_state.<i class="f">clone</i>();
+            <i class="t">Ok</i>(())
+        }
+    }
+
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">mock_jira</i>() -&gt; <i class="t">JiraDatabase</i> {
+        <i class="t">JiraDatabase</i> { database: <i class="t">Box</i>::<i class="f">new</i>(<i class="t">MockDB</i>::<i class="f">default</i>()) }
+    }
+
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">epic</i>() -&gt; <i class="t">Epic</i> {
+        <i class="t">Epic</i>::<i class="f">new</i>(<i class="s">&quot;epic&quot;</i>.<i class="f">to_owned</i>(), <i class="s">&quot;about the epic&quot;</i>.<i class="f">to_owned</i>())
+    }
+
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">story</i>() -&gt; <i class="t">Story</i> {
+        <i class="t">Story</i>::<i class="f">new</i>(<i class="s">&quot;story&quot;</i>.<i class="f">to_owned</i>(), <i class="s">&quot;about the story&quot;</i>.<i class="f">to_owned</i>())
+    }
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/models.rs</b><span>replace <code>pub struct DBState</code></span></figcaption><pre tabindex="0"><code><i class="a">#[derive(Default)]</i>
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">DBState</i> {
+    <i class="k">pub</i> last_item_id: u32,
+    <i class="k">pub</i> epics: <i class="t">HashMap</i>&lt;u32, <i class="t">Epic</i>&gt;,
+    <i class="k">pub</i> stories: <i class="t">HashMap</i>&lt;u32, <i class="t">Story</i>&gt;,
+}</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test</code></figcaption><pre tabindex="0">test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<h3 id="red-two-writers-at-once">Red: two writers at once</h3>
+<p>Compiling isn't the same as being correct. <code>create_epic</code> reads the file, changes the state and writes it back. If two threads both read before either writes, they pick the same id and one epic vanishes. This is a <strong>lost update</strong>.</p>
+<figure class="code"><figcaption><b>src/db.rs</b><span>add at the end of <code>mod json_file</code></span></figcaption><pre tabindex="0"><code>        <i class="a">#[test]</i>
+        <i class="k">fn</i> <i class="f">simultaneous_writers_should_not_lose_updates</i>() {
+            <i class="k">let</i> dir = tempfile::<i class="f">tempdir</i>().<i class="f">unwrap</i>();
+            <i class="k">let</i> path = dir.<i class="f">path</i>().<i class="f">join</i>(<i class="s">&quot;db.json&quot;</i>).<i class="f">to_str</i>().<i class="f">unwrap</i>().<i class="f">to_owned</i>();
+            fs::<i class="f">write</i>(&amp;path, <i class="s">r#&quot;{ &quot;last_item_id&quot;: 0, &quot;epics&quot;: {}, &quot;stories&quot;: {} }&quot;#</i>).<i class="f">unwrap</i>();
+
+            std::thread::<i class="f">scope</i>(|scope| {
+                <i class="k">for</i> _ <i class="k">in</i> <i class="n">0</i>..<i class="n">8</i> {
+                    <i class="c">// Each thread opens the file itself, like a separate program would.</i>
+                    <i class="k">let</i> db = <i class="t">JiraDatabase</i>::<i class="f">new</i>(path.<i class="f">clone</i>());
+                    scope.<i class="f">spawn</i>(<i class="k">move</i> || {
+                        <i class="k">for</i> _ <i class="k">in</i> <i class="n">0</i>..<i class="n">5</i> {
+                            db.<i class="f">create_epic</i>(<i class="f">epic</i>()).<i class="f">unwrap</i>();
+                        }
+                    });
+                }
+            });
+
+            <i class="m">assert_eq!</i>(<i class="t">JiraDatabase</i>::<i class="f">new</i>(path).<i class="f">read_db</i>().<i class="f">unwrap</i>().epics.<i class="f">len</i>(), <i class="n">40</i>);
+        }</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test simultaneous</code></figcaption><pre tabindex="0">test db::tests::json_file::simultaneous_writers_should_not_lose_updates ... FAILED
+  called `Result::unwrap()` on an `Err` value: EOF while parsing a value at line 1 column 0
+  called `Result::unwrap()` on an `Err` value: EOF while parsing an object at line 1 column 32
+  a scoped thread panicked
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 30 filtered out</pre></figure>
+<p>Your failure may look different each time. That is typical of a <strong>race condition</strong>, and it's why races are so hard to find by hand.</p>
+<h3 id="green-lock-the-file-around-each-change">Green: lock the file around each change</h3>
+<p>A <code>Mutex</code> inside the program isn't enough here. The API server and a <code>jira epic add</code> in another terminal are separate <strong>processes</strong>, and they share nothing but the disk. The operating system's file locks work across both threads and processes.</p>
+<figure class="code"><figcaption><b>src/db.rs</b><span>replace <code>pub trait Database: Send + Sync</code></span></figcaption><pre tabindex="0"><code><i class="k">pub</i> <i class="k">trait</i> <i class="t">Database</i>: <i class="t">Send</i> + <i class="t">Sync</i> {
+    <i class="k">fn</i> <i class="f">read_db</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">DBState</i>&gt;;
+    <i class="k">fn</i> <i class="f">write_db</i>(&amp;<i class="k">self</i>, db_state: &amp;<i class="t">DBState</i>) -&gt; <i class="t">Result</i>&lt;()&gt;;
+
+    <i class="c">/// Waits for other writers. The lock is released when the returned file is dropped.</i>
+    <i class="k">fn</i> <i class="f">lock</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">Option</i>&lt;fs::<i class="t">File</i>&gt;&gt; {
+        <i class="t">Ok</i>(<i class="t">None</i>)
+    }
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/db.rs</b><span>add at the end of <code>impl Database for JSONFileDatabase</code></span></figcaption><pre tabindex="0"><code>    <i class="k">fn</i> <i class="f">lock</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">Option</i>&lt;fs::<i class="t">File</i>&gt;&gt; {
+        <i class="k">let</i> file = fs::<i class="t">File</i>::<i class="f">create</i>(<i class="m">format!</i>(<i class="s">&quot;{}.lock&quot;</i>, <i class="k">self</i>.file_path))?;
+        file.<i class="f">lock</i>()?;
+        <i class="t">Ok</i>(<i class="t">Some</i>(file))
+    }</code></pre></figure>
+<p>Now put the read, change and write steps in one place, under the lock, and use it in <code>create_epic</code>:</p>
+<figure class="code"><figcaption><b>src/db.rs</b><span>replace <code>pub fn create_epic(&amp;self</code></span></figcaption><pre tabindex="0"><code>    <i class="c">/// Every change goes through here: lock, read, change, write.</i>
+    <i class="k">pub</i>(<i class="k">crate</i>) <i class="k">fn</i> update&lt;<i class="t">T</i>&gt;(&amp;<i class="k">self</i>, change: <i class="k">impl</i> <i class="t">FnOnce</i>(&amp;<i class="k">mut</i> <i class="t">DBState</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">T</i>&gt;) -&gt; <i class="t">Result</i>&lt;<i class="t">T</i>&gt; {
+        <i class="k">let</i> _lock = <i class="k">self</i>.database.<i class="f">lock</i>()?;
+        <i class="k">let</i> <i class="k">mut</i> state = <i class="k">self</i>.database.<i class="f">read_db</i>()?;
+        <i class="k">let</i> value = <i class="f">change</i>(&amp;<i class="k">mut</i> state)?;
+        <i class="k">self</i>.database.<i class="f">write_db</i>(&amp;state)?;
+        <i class="t">Ok</i>(value)
+    }
+
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">create_epic</i>(&amp;<i class="k">self</i>, epic: <i class="t">Epic</i>) -&gt; <i class="t">Result</i>&lt;u32&gt; {
+        <i class="k">self</i>.<i class="f">update</i>(|state| {
+            state.last_item_id += <i class="n">1</i>;
+            state.epics.<i class="f">insert</i>(state.last_item_id, epic);
+            <i class="t">Ok</i>(state.last_item_id)
+        })
+    }</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test</code></figcaption><pre tabindex="0">test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<ul><li><strong><code>_lock</code>, not <code>_</code>.</strong> A variable named <code>_lock</code> lives until the end of the function. <code>let _ = ...</code> would drop the file at once and release the lock before the work began.</li><li><strong>RAII</strong> is the name for this pattern: owning the value <em>is</em> holding the lock. An early return through <code>?</code> releases it too.</li><li><strong><code>FnOnce(&amp;mut DBState)</code></strong> accepts a closure that runs once. <code>create_epic</code> needs that, because it moves <code>epic</code> into the map.</li><li>If <code>change</code> fails, <code>?</code> leaves before <code>write_db</code>, so a refused change never reaches the disk.</li><li><code>File::lock</code> is in the standard library since Rust 1.89, which is why <code>Cargo.toml</code> states a <code>rust-version</code>.</li></ul>
+<h3 id="red-a-reader-in-the-middle-of-a-write">Red: a reader in the middle of a write</h3>
+<p>Readers don't take the lock. <code>fs::write</code> first empties the file and then fills it, so a reader can catch it empty or half done. Writing many times while another thread reads makes that easy to provoke:</p>
+<figure class="code"><figcaption><b>src/db.rs</b><span>add at the end of <code>mod json_file</code></span></figcaption><pre tabindex="0"><code>        <i class="a">#[test]</i>
+        <i class="k">fn</i> <i class="f">readers_should_never_see_half_a_file</i>() {
+            <i class="k">let</i> (db, _file) = <i class="f">db_with</i>(<i class="s">&quot;&quot;</i>);
+            <i class="k">let</i> state = <i class="t">DBState</i>::<i class="f">default</i>();
+            db.<i class="f">write_db</i>(&amp;state).<i class="f">unwrap</i>();
+
+            std::thread::<i class="f">scope</i>(|scope| {
+                <i class="k">let</i> writer = scope.<i class="f">spawn</i>(|| (<i class="n">0</i>..<i class="n">2000</i>).<i class="f">for_each</i>(|_| db.<i class="f">write_db</i>(&amp;state).<i class="f">unwrap</i>()));
+                <i class="k">while</i> !writer.<i class="f">is_finished</i>() {
+                    db.<i class="f">read_db</i>().<i class="f">expect</i>(<i class="s">&quot;read a half-written file&quot;</i>);
+                }
+            });
+        }</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test half_a_file</code></figcaption><pre tabindex="0">test db::tests::json_file::readers_should_never_see_half_a_file ... FAILED
+  read a half-written file: EOF while parsing a value at line 1 column 0
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 31 filtered out</pre></figure>
+<h3 id="green-write-elsewhere-then-rename">Green: write elsewhere, then rename</h3>
+<figure class="code"><figcaption><b>src/db.rs</b><span>replace <code>impl Database for JSONFileDatabase</code></span></figcaption><pre tabindex="0"><code><i class="k">impl</i> <i class="t">Database</i> <i class="k">for</i> <i class="t">JSONFileDatabase</i> {
+    <i class="k">fn</i> <i class="f">read_db</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">DBState</i>&gt; {
+        <i class="k">let</i> content = fs::<i class="f">read_to_string</i>(&amp;<i class="k">self</i>.file_path)?;
+        <i class="t">Ok</i>(serde_json::<i class="f">from_str</i>(&amp;content)?)
+    }
+
+    <i class="k">fn</i> <i class="f">write_db</i>(&amp;<i class="k">self</i>, db_state: &amp;<i class="t">DBState</i>) -&gt; <i class="t">Result</i>&lt;()&gt; {
+        <i class="k">let</i> temporary = <i class="m">format!</i>(<i class="s">&quot;{}.tmp&quot;</i>, <i class="k">self</i>.file_path);
+        fs::<i class="f">write</i>(&amp;temporary, serde_json::<i class="f">to_vec</i>(db_state)?)?;
+        fs::<i class="f">rename</i>(&amp;temporary, &amp;<i class="k">self</i>.file_path)?;
+        <i class="t">Ok</i>(())
+    }
+
+    <i class="k">fn</i> <i class="f">lock</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">Option</i>&lt;fs::<i class="t">File</i>&gt;&gt; {
+        <i class="k">let</i> file = fs::<i class="t">File</i>::<i class="f">create</i>(<i class="m">format!</i>(<i class="s">&quot;{}.lock&quot;</i>, <i class="k">self</i>.file_path))?;
+        file.<i class="f">lock</i>()?;
+        <i class="t">Ok</i>(<i class="t">Some</i>(file))
+    }
+}</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test</code></figcaption><pre tabindex="0">test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<p>On one file system, a rename is <strong>atomic</strong>: a reader gets the whole old file or the whole new one. It also helps if the program is killed during a write, since the old data is still there. And it explains the separate <code>.lock</code> file. The rename replaces <code>db.json</code> itself, so a lock on that file would end up on the old copy.</p>
+<h2 id="3-errors-that-both-front-ends-understand">3. Errors that both front ends understand</h2>
+<p><code>anyhow</code> is fine when the only use for an error is to print it. The API must do more: <em>no such epic</em> is a 404, and <em>the disk is full</em> is a 500. For that, errors need a type you can match on.</p>
+<h3 id="red">Red</h3>
+<figure class="code"><figcaption><b>src/db.rs</b><span>add at the end of <code>mod tests</code></span></figcaption><pre tabindex="0"><code>    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">a_missing_item_should_be_told_apart_from_a_broken_file</i>() {
+        <i class="k">let</i> missing = <i class="f">mock_jira</i>().<i class="f">delete_epic</i>(<i class="n">999</i>).<i class="f">unwrap_err</i>();
+        <i class="m">assert!</i>(<i class="m">matches!</i>(missing, <i class="t">JiraError</i>::<i class="t">NotFound</i> { kind: <i class="s">&quot;epic&quot;</i>, id: <i class="n">999</i> }));
+        <i class="m">assert_eq!</i>(missing.<i class="f">to_string</i>(), <i class="s">&quot;epic 999 does not exist&quot;</i>);
+
+        <i class="k">let</i> broken = <i class="t">JiraDatabase</i>::<i class="f">new</i>(<i class="s">&quot;no/such/file&quot;</i>.<i class="f">to_owned</i>()).<i class="f">delete_epic</i>(<i class="n">1</i>).<i class="f">unwrap_err</i>();
+        <i class="m">assert!</i>(<i class="m">matches!</i>(broken, <i class="t">JiraError</i>::<i class="t">Storage</i>(_)));
+    }</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test</code></figcaption><pre tabindex="0">error[E0433]: cannot find type `JiraError` in this scope
+error: could not compile `my-jira` (lib test) due to 2 previous errors</pre></figure>
+<h3 id="green">Green</h3>
+<figure class="code"><figcaption><b>src/error.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> thiserror::<i class="t">Error</i>;
+
+<i class="a">#[derive(Debug, Error)]</i>
+<i class="k">pub</i> <i class="k">enum</i> <i class="t">JiraError</i> {
+    <i class="a">#[error(&quot;{kind} {id} does not exist&quot;)]</i>
+    <i class="t">NotFound</i> { kind: &amp;<i class="l">&#x27;static</i> str, id: u32 },
+    <i class="a">#[error(&quot;{0}&quot;)]</i>
+    <i class="t">Invalid</i>(&amp;<i class="l">&#x27;static</i> str),
+    <i class="a">#[error(transparent)]</i>
+    <i class="t">Storage</i>(<i class="a">#[from]</i> anyhow::<i class="t">Error</i>),
+}
+
+<i class="k">impl</i> <i class="t">JiraError</i> {
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">no_epic</i>(id: u32) -&gt; <i class="k">Self</i> {
+        <i class="k">Self</i>::<i class="t">NotFound</i> { kind: <i class="s">&quot;epic&quot;</i>, id }
+    }
+
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">no_story</i>(id: u32) -&gt; <i class="k">Self</i> {
+        <i class="k">Self</i>::<i class="t">NotFound</i> { kind: <i class="s">&quot;story&quot;</i>, id }
+    }
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/lib.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">pub</i> <i class="k">mod</i> db;
+<i class="k">pub</i> <i class="k">mod</i> error;
+<i class="k">mod</i> io_utils;
+<i class="k">pub</i> <i class="k">mod</i> menu;
+<i class="k">pub</i> <i class="k">mod</i> models;
+<i class="k">mod</i> navigator;
+<i class="k">mod</i> ui;</code></pre></figure>
+<p>Move the remaining operations onto <code>update</code> at the same time. Each one shrinks to the rule it stands for.</p>
+<figure class="code"><figcaption><b>src/db.rs</b><span>replace <code>impl JiraDatabase</code></span></figcaption><pre tabindex="0"><code><i class="k">impl</i> <i class="t">JiraDatabase</i> {
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">new</i>(file_path: <i class="t">String</i>) -&gt; <i class="k">Self</i> {
+        <i class="k">Self</i> { database: <i class="t">Box</i>::<i class="f">new</i>(<i class="t">JSONFileDatabase</i> { file_path }) }
+    }
+
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">read_db</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">DBState</i>&gt; {
+        <i class="k">self</i>.database.<i class="f">read_db</i>()
+    }
+
+    <i class="c">/// Every change goes through here: lock, read, change, write.</i>
+    <i class="k">pub</i>(<i class="k">crate</i>) <i class="k">fn</i> update&lt;<i class="t">T</i>&gt;(
+        &amp;<i class="k">self</i>,
+        change: <i class="k">impl</i> <i class="t">FnOnce</i>(&amp;<i class="k">mut</i> <i class="t">DBState</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">T</i>, <i class="t">JiraError</i>&gt;,
+    ) -&gt; <i class="t">Result</i>&lt;<i class="t">T</i>, <i class="t">JiraError</i>&gt; {
+        <i class="k">let</i> _lock = <i class="k">self</i>.database.<i class="f">lock</i>()?;
+        <i class="k">let</i> <i class="k">mut</i> state = <i class="k">self</i>.database.<i class="f">read_db</i>()?;
+        <i class="k">let</i> value = <i class="f">change</i>(&amp;<i class="k">mut</i> state)?;
+        <i class="k">self</i>.database.<i class="f">write_db</i>(&amp;state)?;
+        <i class="t">Ok</i>(value)
+    }
+
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">create_epic</i>(&amp;<i class="k">self</i>, epic: <i class="t">Epic</i>) -&gt; <i class="t">Result</i>&lt;u32, <i class="t">JiraError</i>&gt; {
+        <i class="k">self</i>.<i class="f">update</i>(|state| {
+            state.last_item_id += <i class="n">1</i>;
+            state.epics.<i class="f">insert</i>(state.last_item_id, epic);
+            <i class="t">Ok</i>(state.last_item_id)
+        })
+    }
+
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">create_story</i>(&amp;<i class="k">self</i>, story: <i class="t">Story</i>, epic_id: u32) -&gt; <i class="t">Result</i>&lt;u32, <i class="t">JiraError</i>&gt; {
+        <i class="k">self</i>.<i class="f">update</i>(|state| {
+            <i class="k">let</i> epic = state.epics.<i class="f">get_mut</i>(&amp;epic_id).<i class="f">ok_or</i>(<i class="t">JiraError</i>::<i class="f">no_epic</i>(epic_id))?;
+            state.last_item_id += <i class="n">1</i>;
+            epic.stories.<i class="f">push</i>(state.last_item_id);
+            state.stories.<i class="f">insert</i>(state.last_item_id, story);
+            <i class="t">Ok</i>(state.last_item_id)
+        })
+    }
+
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">delete_epic</i>(&amp;<i class="k">self</i>, epic_id: u32) -&gt; <i class="t">Result</i>&lt;(), <i class="t">JiraError</i>&gt; {
+        <i class="k">self</i>.<i class="f">update</i>(|state| {
+            <i class="k">let</i> epic = state.epics.<i class="f">remove</i>(&amp;epic_id).<i class="f">ok_or</i>(<i class="t">JiraError</i>::<i class="f">no_epic</i>(epic_id))?;
+            <i class="k">for</i> story_id <i class="k">in</i> &amp;epic.stories {
+                state.stories.<i class="f">remove</i>(story_id);
+            }
+            <i class="t">Ok</i>(())
+        })
+    }
+
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">delete_story</i>(&amp;<i class="k">self</i>, epic_id: u32, story_id: u32) -&gt; <i class="t">Result</i>&lt;(), <i class="t">JiraError</i>&gt; {
+        <i class="k">self</i>.<i class="f">update</i>(|state| {
+            <i class="k">let</i> epic = state.epics.<i class="f">get_mut</i>(&amp;epic_id).<i class="f">ok_or</i>(<i class="t">JiraError</i>::<i class="f">no_epic</i>(epic_id))?;
+            <i class="k">let</i> index = epic
+                .stories
+                .<i class="f">iter</i>()
+                .<i class="f">position</i>(|id| *id == story_id)
+                .<i class="f">ok_or</i>(<i class="t">JiraError</i>::<i class="f">no_story</i>(story_id))?;
+            epic.stories.<i class="f">remove</i>(index);
+            state.stories.<i class="f">remove</i>(&amp;story_id);
+            <i class="t">Ok</i>(())
+        })
+    }
+
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">update_epic_status</i>(&amp;<i class="k">self</i>, epic_id: u32, status: <i class="t">Status</i>) -&gt; <i class="t">Result</i>&lt;(), <i class="t">JiraError</i>&gt; {
+        <i class="k">self</i>.<i class="f">update</i>(|state| {
+            <i class="k">let</i> epic = state.epics.<i class="f">get_mut</i>(&amp;epic_id).<i class="f">ok_or</i>(<i class="t">JiraError</i>::<i class="f">no_epic</i>(epic_id))?;
+            epic.status = status;
+            <i class="t">Ok</i>(())
+        })
+    }
+
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">update_story_status</i>(&amp;<i class="k">self</i>, story_id: u32, status: <i class="t">Status</i>) -&gt; <i class="t">Result</i>&lt;(), <i class="t">JiraError</i>&gt; {
+        <i class="k">self</i>.<i class="f">update</i>(|state| {
+            <i class="k">let</i> story = state.stories.<i class="f">get_mut</i>(&amp;story_id).<i class="f">ok_or</i>(<i class="t">JiraError</i>::<i class="f">no_story</i>(story_id))?;
+            story.status = status;
+            <i class="t">Ok</i>(())
+        })
+    }
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/db.rs</b><span>replace the line <code>use anyhow::{anyhow, Result};</code></span></figcaption><pre tabindex="0"><code><i class="k">use</i> anyhow::<i class="t">Result</i>;
+
+<i class="k">use</i> <i class="k">crate</i>::error::<i class="t">JiraError</i>;</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test</code></figcaption><pre tabindex="0">test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<ul><li><code>Storage(#[from] anyhow::Error)</code> lets <code>?</code> turn any storage problem into a <code>JiraError</code>.</li><li><code>Result&lt;T, JiraError&gt;</code> still works next to <code>use anyhow::Result</code>, because <code>anyhow::Result&lt;T, E = Error&gt;</code> only has a <em>default</em> error type.</li><li>The menu didn't change at all. <code>JiraError</code> is a standard error, so its <code>.context(...)</code> calls still work.</li></ul>
+<h2 id="4-add-priorities-without-breaking-old-files">4. Add priorities without breaking old files</h2>
+<h3 id="red-2">Red</h3>
+<p>The first test is the important one. People already have a <code>db.json</code> with no priorities in it.</p>
+<figure class="code"><figcaption><b>src/models.rs</b><span>add at the end of <code>mod tests</code></span></figcaption><pre tabindex="0"><code>    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">items_saved_before_priorities_existed_should_load_as_medium</i>() {
+        <i class="k">let</i> json = <i class="s">r#&quot;{ &quot;name&quot;: &quot;S&quot;, &quot;description&quot;: &quot;&quot;, &quot;status&quot;: &quot;Open&quot; }&quot;#</i>;
+        <i class="k">let</i> story: <i class="t">Story</i> = serde_json::<i class="f">from_str</i>(json).<i class="f">unwrap</i>();
+        <i class="m">assert_eq!</i>(story.priority, <i class="t">Priority</i>::<i class="t">Medium</i>);
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">priorities_should_have_an_order</i>() {
+        <i class="m">assert!</i>(<i class="t">Priority</i>::<i class="t">High</i> &gt; <i class="t">Priority</i>::<i class="t">Medium</i>);
+        <i class="m">assert!</i>(<i class="t">Priority</i>::<i class="t">Medium</i> &gt; <i class="t">Priority</i>::<i class="t">Low</i>);
+        <i class="m">assert_eq!</i>(<i class="m">format!</i>(<i class="s">&quot;{:&lt;7}|&quot;</i>, <i class="t">Priority</i>::<i class="t">High</i>), <i class="s">&quot;HIGH   |&quot;</i>);
+    }</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test</code></figcaption><pre tabindex="0">error[E0609]: no field `priority` on type `models::Story`
+error[E0433]: cannot find type `Priority` in this scope
+error: could not compile `my-jira` (lib test) due to 7 previous errors</pre></figure>
+<h3 id="green-2">Green</h3>
+<figure class="code"><figcaption><b>src/models.rs</b><span>add at the top of the file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> clap::<i class="t">ValueEnum</i>;
+
+#[<i class="f">derive</i>(
+    <i class="t">Serialize</i>, <i class="t">Deserialize</i>, <i class="t">ValueEnum</i>, <i class="t">Debug</i>, <i class="t">Clone</i>, <i class="t">Copy</i>, <i class="t">Default</i>, <i class="t">PartialEq</i>, <i class="t">Eq</i>, <i class="t">PartialOrd</i>, <i class="t">Ord</i>,
+)]
+<i class="k">pub</i> <i class="k">enum</i> <i class="t">Priority</i> {
+    <i class="t">Low</i>,
+    <i class="a">#[default]</i>
+    <i class="t">Medium</i>,
+    <i class="t">High</i>,
+}
+
+<i class="k">impl</i> <i class="t">Display</i> <i class="k">for</i> <i class="t">Priority</i> {
+    <i class="k">fn</i> <i class="f">fmt</i>(&amp;<i class="k">self</i>, f: &amp;<i class="k">mut</i> std::fmt::<i class="t">Formatter</i>&lt;<i class="l">&#x27;_</i>&gt;) -&gt; std::fmt::<i class="t">Result</i> {
+        f.<i class="f">pad</i>(<i class="k">match</i> <i class="k">self</i> {
+            <i class="k">Self</i>::<i class="t">Low</i> =&gt; <i class="s">&quot;LOW&quot;</i>,
+            <i class="k">Self</i>::<i class="t">Medium</i> =&gt; <i class="s">&quot;MEDIUM&quot;</i>,
+            <i class="k">Self</i>::<i class="t">High</i> =&gt; <i class="s">&quot;HIGH&quot;</i>,
+        })
+    }
+}
+</code></pre></figure>
+<figure class="code"><figcaption><b>src/models.rs</b><span>replace <code>pub struct Epic</code></span></figcaption><pre tabindex="0"><code><i class="k">pub</i> <i class="k">struct</i> <i class="t">Epic</i> {
+    <i class="k">pub</i> name: <i class="t">String</i>,
+    <i class="k">pub</i> description: <i class="t">String</i>,
+    <i class="k">pub</i> status: <i class="t">Status</i>,
+    <i class="a">#[serde(default)]</i>
+    <i class="k">pub</i> priority: <i class="t">Priority</i>,
+    <i class="k">pub</i> stories: <i class="t">Vec</i>&lt;u32&gt;,
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/models.rs</b><span>replace <code>impl Epic</code></span></figcaption><pre tabindex="0"><code><i class="k">impl</i> <i class="t">Epic</i> {
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">new</i>(name: <i class="t">String</i>, description: <i class="t">String</i>) -&gt; <i class="k">Self</i> {
+        <i class="k">Self</i> {
+            name,
+            description,
+            status: <i class="t">Status</i>::<i class="t">Open</i>,
+            priority: <i class="t">Priority</i>::<i class="f">default</i>(),
+            stories: <i class="m">vec!</i>[],
+        }
+    }
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/models.rs</b><span>replace <code>pub struct Story</code></span></figcaption><pre tabindex="0"><code><i class="k">pub</i> <i class="k">struct</i> <i class="t">Story</i> {
+    <i class="k">pub</i> name: <i class="t">String</i>,
+    <i class="k">pub</i> description: <i class="t">String</i>,
+    <i class="k">pub</i> status: <i class="t">Status</i>,
+    <i class="a">#[serde(default)]</i>
+    <i class="k">pub</i> priority: <i class="t">Priority</i>,
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/models.rs</b><span>replace <code>impl Story</code></span></figcaption><pre tabindex="0"><code><i class="k">impl</i> <i class="t">Story</i> {
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">new</i>(name: <i class="t">String</i>, description: <i class="t">String</i>) -&gt; <i class="k">Self</i> {
+        <i class="k">Self</i> { name, description, status: <i class="t">Status</i>::<i class="t">Open</i>, priority: <i class="t">Priority</i>::<i class="f">default</i>() }
+    }
+}</code></pre></figure>
+<p><code>Status</code> will also be a command-line value soon, so give it the same derives:</p>
+<figure class="code"><figcaption><b>src/models.rs</b><span>replace <code>pub enum Status</code></span></figcaption><pre tabindex="0"><code><i class="a">#[derive(Copy, ValueEnum)]</i>
+<i class="k">pub</i> <i class="k">enum</i> <i class="t">Status</i> {
+    <i class="t">Open</i>,
+    <i class="t">InProgress</i>,
+    <i class="t">Resolved</i>,
+    <i class="t">Closed</i>,
+}</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test</code></figcaption><pre tabindex="0">test result: ok. 35 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<ul><li><code>#[serde(default)]</code> fills a missing field with <code>Priority::default()</code>. That one line is the whole migration.</li><li>Derived <code>Ord</code> follows the order you list the variants in, so <code>Low &lt; Medium &lt; High</code>.</li><li><code>ValueEnum</code> comes from clap. It lets people type <code>--priority high</code> or <code>--status in-progress</code>.</li></ul>
+<h2 id="5-ask-questions-filters-and-search">5. Ask questions: filters and search</h2>
+<p>Both front ends need "all open, high-priority epics that mention login". Write that once, in the core.</p>
+<h3 id="red-3">Red</h3>
+<figure class="code"><figcaption><b>src/queries.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="a">#[cfg(test)]</i>
+<i class="k">mod</i> tests {
+    <i class="k">use</i> <i class="k">super</i>::*;
+    <i class="k">use</i> <i class="k">crate</i>::{db::test_utils::*, models::<i class="t">Epic</i>};
+
+    <i class="c">/// 1: Login page (Low, Open)   2: Billing (High, Closed)   3: Log export (High, Open)</i>
+    <i class="k">fn</i> <i class="f">sample</i>() -&gt; <i class="t">JiraDatabase</i> {
+        <i class="k">let</i> db = <i class="f">mock_jira</i>();
+        <i class="k">for</i> (name, priority, status) <i class="k">in</i> [
+            (<i class="s">&quot;Login page&quot;</i>, <i class="t">Priority</i>::<i class="t">Low</i>, <i class="t">Status</i>::<i class="t">Open</i>),
+            (<i class="s">&quot;Billing&quot;</i>, <i class="t">Priority</i>::<i class="t">High</i>, <i class="t">Status</i>::<i class="t">Closed</i>),
+            (<i class="s">&quot;Log export&quot;</i>, <i class="t">Priority</i>::<i class="t">High</i>, <i class="t">Status</i>::<i class="t">Open</i>),
+        ] {
+            <i class="k">let</i> <i class="k">mut</i> epic = <i class="t">Epic</i>::<i class="f">new</i>(name.<i class="f">to_owned</i>(), <i class="s">&quot;&quot;</i>.<i class="f">to_owned</i>());
+            epic.priority = priority;
+            epic.status = status;
+            db.<i class="f">create_epic</i>(epic).<i class="f">unwrap</i>();
+        }
+        db
+    }
+
+    <i class="k">fn</i> <i class="f">ids</i>(filter: <i class="t">Filter</i>) -&gt; <i class="t">Vec</i>&lt;u32&gt; {
+        <i class="f">sample</i>().<i class="f">epics</i>(&amp;filter).<i class="f">unwrap</i>().<i class="f">iter</i>().<i class="f">map</i>(|epic| epic.id).<i class="f">collect</i>()
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">epics_should_be_listed_by_priority_and_then_id</i>() {
+        <i class="m">assert_eq!</i>(<i class="f">ids</i>(<i class="t">Filter</i>::<i class="f">default</i>()), <i class="m">vec!</i>[<i class="n">2</i>, <i class="n">3</i>, <i class="n">1</i>]);
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">every_given_filter_should_apply</i>() {
+        <i class="k">let</i> open = <i class="t">Some</i>(<i class="t">Status</i>::<i class="t">Open</i>);
+        <i class="k">let</i> high = <i class="t">Some</i>(<i class="t">Priority</i>::<i class="t">High</i>);
+        <i class="k">let</i> log = <i class="t">Some</i>(<i class="s">&quot;LOG&quot;</i>.<i class="f">to_owned</i>());
+
+        <i class="m">assert_eq!</i>(<i class="f">ids</i>(<i class="t">Filter</i> { status: open, ..<i class="t">Default</i>::<i class="f">default</i>() }), <i class="m">vec!</i>[<i class="n">3</i>, <i class="n">1</i>]);
+        <i class="m">assert_eq!</i>(<i class="f">ids</i>(<i class="t">Filter</i> { priority: high, ..<i class="t">Default</i>::<i class="f">default</i>() }), <i class="m">vec!</i>[<i class="n">2</i>, <i class="n">3</i>]);
+        <i class="m">assert_eq!</i>(<i class="f">ids</i>(<i class="t">Filter</i> { search: log.<i class="f">clone</i>(), ..<i class="t">Default</i>::<i class="f">default</i>() }), <i class="m">vec!</i>[<i class="n">3</i>, <i class="n">1</i>]);
+        <i class="m">assert_eq!</i>(<i class="f">ids</i>(<i class="t">Filter</i> { status: open, priority: high, search: log }), <i class="m">vec!</i>[<i class="n">3</i>]);
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">stories_should_belong_to_the_epic</i>() {
+        <i class="k">let</i> db = <i class="f">sample</i>();
+        <i class="k">let</i> story_id = db.<i class="f">create_story</i>(<i class="f">story</i>(), <i class="n">1</i>).<i class="f">unwrap</i>();
+        db.<i class="f">create_story</i>(<i class="f">story</i>(), <i class="n">2</i>).<i class="f">unwrap</i>();
+
+        <i class="k">let</i> stories = db.<i class="f">stories</i>(<i class="n">1</i>, &amp;<i class="t">Filter</i>::<i class="f">default</i>()).<i class="f">unwrap</i>();
+
+        <i class="m">assert_eq!</i>(stories.<i class="f">len</i>(), <i class="n">1</i>);
+        <i class="m">assert_eq!</i>(stories[<i class="n">0</i>].id, story_id);
+        <i class="m">assert_eq!</i>(db.<i class="f">story</i>(story_id).<i class="f">unwrap</i>(), stories[<i class="n">0</i>]);
+        <i class="m">assert_eq!</i>(db.<i class="f">epic</i>(<i class="n">1</i>).<i class="f">unwrap</i>().item.stories, <i class="m">vec!</i>[story_id]);
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">unknown_ids_should_not_be_found</i>() {
+        <i class="k">let</i> db = <i class="f">sample</i>();
+        <i class="m">assert!</i>(<i class="m">matches!</i>(db.<i class="f">epic</i>(<i class="n">9</i>), <i class="t">Err</i>(<i class="t">JiraError</i>::<i class="t">NotFound</i> { kind: <i class="s">&quot;epic&quot;</i>, id: <i class="n">9</i> })));
+        <i class="m">assert!</i>(<i class="m">matches!</i>(db.<i class="f">story</i>(<i class="n">9</i>), <i class="t">Err</i>(<i class="t">JiraError</i>::<i class="t">NotFound</i> { kind: <i class="s">&quot;story&quot;</i>, id: <i class="n">9</i> })));
+        <i class="m">assert!</i>(db.<i class="f">stories</i>(<i class="n">9</i>, &amp;<i class="t">Filter</i>::<i class="f">default</i>()).<i class="f">is_err</i>());
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">the_id_should_sit_next_to_the_other_fields_in_json</i>() {
+        <i class="k">let</i> json = serde_json::<i class="f">to_value</i>(<i class="f">sample</i>().<i class="f">epic</i>(<i class="n">2</i>).<i class="f">unwrap</i>()).<i class="f">unwrap</i>();
+        <i class="m">assert_eq!</i>(json[<i class="s">&quot;id&quot;</i>], <i class="n">2</i>);
+        <i class="m">assert_eq!</i>(json[<i class="s">&quot;name&quot;</i>], <i class="s">&quot;Billing&quot;</i>);
+    }
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/lib.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">pub</i> <i class="k">mod</i> db;
+<i class="k">pub</i> <i class="k">mod</i> error;
+<i class="k">mod</i> io_utils;
+<i class="k">pub</i> <i class="k">mod</i> menu;
+<i class="k">pub</i> <i class="k">mod</i> models;
+<i class="k">mod</i> navigator;
+<i class="k">pub</i> <i class="k">mod</i> queries;
+<i class="k">mod</i> ui;</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test</code></figcaption><pre tabindex="0">error[E0425]: cannot find type `JiraDatabase` in this scope
+error[E0433]: cannot find type `Priority` in this scope
+error[E0433]: cannot find type `Status` in this scope
+error[E0425]: cannot find type `Filter` in this scope
+error[E0433]: cannot find type `Filter` in this scope
+error[E0422]: cannot find struct, variant or union type `Filter` in this scope
+... and 1 more
+error: could not compile `my-jira` (lib test) due to 19 previous errors; 1 warning emitted</pre></figure>
+<h3 id="green-3">Green</h3>
+<figure class="code"><figcaption><b>src/queries.rs</b><span>add at the top of the file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> std::cmp::<i class="t">Reverse</i>;
+
+<i class="k">use</i> clap::<i class="t">Args</i>;
+<i class="k">use</i> serde::{<i class="t">Deserialize</i>, <i class="t">Serialize</i>};
+
+<i class="k">use</i> <i class="k">crate</i>::{
+    db::<i class="t">JiraDatabase</i>,
+    error::<i class="t">JiraError</i>,
+    models::{<i class="t">Epic</i>, <i class="t">Item</i>, <i class="t">Priority</i>, <i class="t">Status</i>, <i class="t">Story</i>},
+};
+
+<i class="c">/// Used by the command line (`--status open`) and the API (`?status=Open`).</i>
+<i class="a">#[derive(Args, Deserialize, Debug, Clone, Default)]</i>
+<i class="a">#[serde(deny_unknown_fields)]</i>
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">Filter</i> {
+    <i class="c">/// Only items with this status</i>
+    <i class="a">#[arg(long, value_enum)]</i>
+    <i class="k">pub</i> status: <i class="t">Option</i>&lt;<i class="t">Status</i>&gt;,
+    <i class="c">/// Only items with this priority</i>
+    <i class="a">#[arg(long, value_enum)]</i>
+    <i class="k">pub</i> priority: <i class="t">Option</i>&lt;<i class="t">Priority</i>&gt;,
+    <i class="c">/// Only items whose name or description contains this text</i>
+    <i class="a">#[arg(long)]</i>
+    <i class="k">pub</i> search: <i class="t">Option</i>&lt;<i class="t">String</i>&gt;,
+}
+
+<i class="k">impl</i> <i class="t">Filter</i> {
+    <i class="k">fn</i> <i class="f">accepts</i>(&amp;<i class="k">self</i>, item: &amp;<i class="k">impl</i> <i class="t">Item</i>) -&gt; bool {
+        <i class="k">self</i>.status.<i class="f">is_none_or</i>(|status| status == item.<i class="f">status</i>())
+            &amp;&amp; <i class="k">self</i>.priority.<i class="f">is_none_or</i>(|priority| priority == item.<i class="f">priority</i>())
+            &amp;&amp; <i class="k">self</i>.search.<i class="f">as_ref</i>().<i class="f">is_none_or</i>(|text| {
+                <i class="k">let</i> text = text.<i class="f">to_lowercase</i>();
+                item.<i class="f">name</i>().<i class="f">to_lowercase</i>().<i class="f">contains</i>(&amp;text)
+                    || item.<i class="f">description</i>().<i class="f">to_lowercase</i>().<i class="f">contains</i>(&amp;text)
+            })
+    }
+}
+
+<i class="c">/// The database keeps ids as map keys. Answers carry the id along with the item.</i>
+<i class="a">#[derive(Serialize, Debug, PartialEq)]</i>
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">WithId</i>&lt;<i class="t">T</i>&gt; {
+    <i class="k">pub</i> id: u32,
+    <i class="a">#[serde(flatten)]</i>
+    <i class="k">pub</i> item: <i class="t">T</i>,
+}
+
+<i class="k">fn</i> select&lt;<i class="t">T</i>: <i class="t">Item</i>&gt;(items: <i class="k">impl</i> <i class="t">Iterator</i>&lt;<i class="t">Item</i> = (u32, <i class="t">T</i>)&gt;, filter: &amp;<i class="t">Filter</i>) -&gt; <i class="t">Vec</i>&lt;<i class="t">WithId</i>&lt;<i class="t">T</i>&gt;&gt; {
+    <i class="k">let</i> <i class="k">mut</i> found: <i class="t">Vec</i>&lt;_&gt; = items
+        .<i class="f">filter</i>(|(_, item)| filter.<i class="f">accepts</i>(item))
+        .<i class="f">map</i>(|(id, item)| <i class="t">WithId</i> { id, item })
+        .<i class="f">collect</i>();
+    found.<i class="f">sort_by_key</i>(|found| (<i class="t">Reverse</i>(found.item.<i class="f">priority</i>()), found.id));
+    found
+}
+
+<i class="k">impl</i> <i class="t">JiraDatabase</i> {
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">epics</i>(&amp;<i class="k">self</i>, filter: &amp;<i class="t">Filter</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">Vec</i>&lt;<i class="t">WithId</i>&lt;<i class="t">Epic</i>&gt;&gt;, <i class="t">JiraError</i>&gt; {
+        <i class="t">Ok</i>(<i class="f">select</i>(<i class="k">self</i>.<i class="f">read_db</i>()?.epics.<i class="f">into_iter</i>(), filter))
+    }
+
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">epic</i>(&amp;<i class="k">self</i>, id: u32) -&gt; <i class="t">Result</i>&lt;<i class="t">WithId</i>&lt;<i class="t">Epic</i>&gt;, <i class="t">JiraError</i>&gt; {
+        <i class="k">let</i> item = <i class="k">self</i>.<i class="f">read_db</i>()?.epics.<i class="f">remove</i>(&amp;id).<i class="f">ok_or</i>(<i class="t">JiraError</i>::<i class="f">no_epic</i>(id))?;
+        <i class="t">Ok</i>(<i class="t">WithId</i> { id, item })
+    }
+
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">stories</i>(&amp;<i class="k">self</i>, epic_id: u32, filter: &amp;<i class="t">Filter</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">Vec</i>&lt;<i class="t">WithId</i>&lt;<i class="t">Story</i>&gt;&gt;, <i class="t">JiraError</i>&gt; {
+        <i class="k">let</i> <i class="k">mut</i> state = <i class="k">self</i>.<i class="f">read_db</i>()?;
+        <i class="k">let</i> epic = state.epics.<i class="f">remove</i>(&amp;epic_id).<i class="f">ok_or</i>(<i class="t">JiraError</i>::<i class="f">no_epic</i>(epic_id))?;
+        <i class="k">let</i> stories =
+            epic.stories.<i class="f">into_iter</i>().<i class="f">filter_map</i>(|id| <i class="t">Some</i>((id, state.stories.<i class="f">remove</i>(&amp;id)?)));
+        <i class="t">Ok</i>(<i class="f">select</i>(stories, filter))
+    }
+
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">story</i>(&amp;<i class="k">self</i>, id: u32) -&gt; <i class="t">Result</i>&lt;<i class="t">WithId</i>&lt;<i class="t">Story</i>&gt;, <i class="t">JiraError</i>&gt; {
+        <i class="k">let</i> item = <i class="k">self</i>.<i class="f">read_db</i>()?.stories.<i class="f">remove</i>(&amp;id).<i class="f">ok_or</i>(<i class="t">JiraError</i>::<i class="f">no_story</i>(id))?;
+        <i class="t">Ok</i>(<i class="t">WithId</i> { id, item })
+    }
+}
+</code></pre></figure>
+<p>The filter works on epics and stories alike through a small trait for what they have in common:</p>
+<figure class="code"><figcaption><b>src/models.rs</b><span>add at the top of the file</span></figcaption><pre tabindex="0"><code><i class="c">/// What epics and stories have in common.</i>
+<i class="k">pub</i> <i class="k">trait</i> <i class="t">Item</i>: <i class="t">Serialize</i> {
+    <i class="k">fn</i> <i class="f">name</i>(&amp;<i class="k">self</i>) -&gt; &amp;str;
+    <i class="k">fn</i> <i class="f">description</i>(&amp;<i class="k">self</i>) -&gt; &amp;str;
+    <i class="k">fn</i> <i class="f">status</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Status</i>;
+    <i class="k">fn</i> <i class="f">priority</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Priority</i>;
+}
+
+<i class="m">macro_rules!</i> impl_item {
+    ($($<i class="k">type</i>:ty),*) =&gt; {$(
+        <i class="k">impl</i> <i class="t">Item</i> <i class="k">for</i> $<i class="k">type</i> {
+            <i class="k">fn</i> <i class="f">name</i>(&amp;<i class="k">self</i>) -&gt; &amp;str { &amp;<i class="k">self</i>.name }
+            <i class="k">fn</i> <i class="f">description</i>(&amp;<i class="k">self</i>) -&gt; &amp;str { &amp;<i class="k">self</i>.description }
+            <i class="k">fn</i> <i class="f">status</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Status</i> { <i class="k">self</i>.status }
+            <i class="k">fn</i> <i class="f">priority</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Priority</i> { <i class="k">self</i>.priority }
+        }
+    )*};
+}
+<i class="m">impl_item!</i>(<i class="t">Epic</i>, <i class="t">Story</i>);
+</code></pre></figure>
+<figure class="code"><figcaption><b>src/queries.rs</b><span>replace the line <code>    use crate::{db::test_utils::*, models::Epic};</code></span></figcaption><pre tabindex="0"><code>    <i class="k">use</i> <i class="k">crate</i>::db::test_utils::*;</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test</code></figcaption><pre tabindex="0">test result: ok. 40 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<ul><li><strong>One struct, two parsers.</strong> <code>Args</code> teaches clap to fill <code>Filter</code> from the command line, and <code>Deserialize</code> lets Axum fill it from a URL. A new filter needs one new field.</li><li><strong><code>WithId&lt;T&gt;</code> is generic</strong>, so one definition covers epics and stories. <code>#[serde(flatten)]</code> puts the item's fields next to <code>id</code> rather than nesting them.</li><li><strong><code>Reverse</code></strong> flips the sort order for one part of the key: priority descending, id ascending.</li><li><strong>An <code>impl</code> block can live in another file.</strong> <code>JiraDatabase</code> is defined in <code>db.rs</code> and gains its queries here.</li><li><strong><code>macro_rules!</code></strong> writes the two identical implementations. <code>$( ... )*</code> repeats its contents for each type in the list.</li></ul>
+<h2 id="6-create-and-edit">6. Create and edit</h2>
+<h3 id="red-4">Red</h3>
+<figure class="code"><figcaption><b>src/changes.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="a">#[cfg(test)]</i>
+<i class="k">mod</i> tests {
+    <i class="k">use</i> <i class="k">super</i>::*;
+    <i class="k">use</i> <i class="k">crate</i>::{db::test_utils::*, models::<i class="t">Status</i>};
+
+    <i class="k">fn</i> <i class="f">new_item</i>(name: &amp;str) -&gt; <i class="t">NewItem</i> {
+        <i class="t">NewItem</i> { name: name.<i class="f">to_owned</i>(), description: <i class="s">&quot;why&quot;</i>.<i class="f">to_owned</i>(), priority: <i class="t">Priority</i>::<i class="t">High</i> }
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">adding_should_return_the_stored_item</i>() {
+        <i class="k">let</i> db = <i class="f">mock_jira</i>();
+
+        <i class="k">let</i> epic = db.<i class="f">add_epic</i>(<i class="f">new_item</i>(<i class="s">&quot;  Launch &quot;</i>)).<i class="f">unwrap</i>();
+        <i class="k">let</i> story = db.<i class="f">add_story</i>(epic.id, <i class="f">new_item</i>(<i class="s">&quot;Poster&quot;</i>)).<i class="f">unwrap</i>();
+
+        <i class="m">assert_eq!</i>((epic.id, epic.item.name.<i class="f">as_str</i>()), (<i class="n">1</i>, <i class="s">&quot;Launch&quot;</i>));
+        <i class="m">assert_eq!</i>(epic.item.priority, <i class="t">Priority</i>::<i class="t">High</i>);
+        <i class="m">assert_eq!</i>(db.<i class="f">story</i>(<i class="n">2</i>).<i class="f">unwrap</i>(), story);
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">editing_should_change_only_what_was_given</i>() {
+        <i class="k">let</i> db = <i class="f">mock_jira</i>();
+        db.<i class="f">add_epic</i>(<i class="f">new_item</i>(<i class="s">&quot;Launch&quot;</i>)).<i class="f">unwrap</i>();
+        db.<i class="f">add_story</i>(<i class="n">1</i>, <i class="f">new_item</i>(<i class="s">&quot;Poster&quot;</i>)).<i class="f">unwrap</i>();
+
+        <i class="k">let</i> done = <i class="t">Changes</i> { status: <i class="t">Some</i>(<i class="t">Status</i>::<i class="t">Closed</i>), ..<i class="t">Default</i>::<i class="f">default</i>() };
+        <i class="k">let</i> epic = db.<i class="f">edit_epic</i>(<i class="n">1</i>, done).<i class="f">unwrap</i>();
+        <i class="k">let</i> renamed = <i class="t">Changes</i> { name: <i class="t">Some</i>(<i class="s">&quot;Banner&quot;</i>.<i class="f">to_owned</i>()), ..<i class="t">Default</i>::<i class="f">default</i>() };
+        <i class="k">let</i> story = db.<i class="f">edit_story</i>(<i class="n">2</i>, renamed).<i class="f">unwrap</i>();
+
+        <i class="m">assert_eq!</i>((epic.item.status, epic.item.name.<i class="f">as_str</i>()), (<i class="t">Status</i>::<i class="t">Closed</i>, <i class="s">&quot;Launch&quot;</i>));
+        <i class="m">assert_eq!</i>((story.item.status, story.item.name.<i class="f">as_str</i>()), (<i class="t">Status</i>::<i class="t">Open</i>, <i class="s">&quot;Banner&quot;</i>));
+        <i class="m">assert_eq!</i>(db.<i class="f">epic</i>(<i class="n">1</i>).<i class="f">unwrap</i>(), epic);
+        <i class="m">assert_eq!</i>(db.<i class="f">story</i>(<i class="n">2</i>).<i class="f">unwrap</i>(), story);
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">blank_names_and_empty_edits_should_be_refused</i>() {
+        <i class="k">let</i> db = <i class="f">mock_jira</i>();
+        db.<i class="f">add_epic</i>(<i class="f">new_item</i>(<i class="s">&quot;Launch&quot;</i>)).<i class="f">unwrap</i>();
+
+        <i class="k">let</i> blank = <i class="t">Changes</i> { name: <i class="t">Some</i>(<i class="s">&quot; &quot;</i>.<i class="f">to_owned</i>()), ..<i class="t">Default</i>::<i class="f">default</i>() };
+        <i class="m">assert!</i>(<i class="m">matches!</i>(db.<i class="f">add_epic</i>(<i class="f">new_item</i>(<i class="s">&quot; &quot;</i>)), <i class="t">Err</i>(<i class="t">JiraError</i>::<i class="t">Invalid</i>(_))));
+        <i class="m">assert!</i>(<i class="m">matches!</i>(db.<i class="f">edit_epic</i>(<i class="n">1</i>, blank), <i class="t">Err</i>(<i class="t">JiraError</i>::<i class="t">Invalid</i>(_))));
+        <i class="m">assert!</i>(<i class="m">matches!</i>(db.<i class="f">edit_epic</i>(<i class="n">1</i>, <i class="t">Changes</i>::<i class="f">default</i>()), <i class="t">Err</i>(<i class="t">JiraError</i>::<i class="t">Invalid</i>(_))));
+        <i class="m">assert_eq!</i>(db.<i class="f">epic</i>(<i class="n">1</i>).<i class="f">unwrap</i>().item.name, <i class="s">&quot;Launch&quot;</i>);
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">a_story_should_be_removable_by_its_id_alone</i>() {
+        <i class="k">let</i> db = <i class="f">mock_jira</i>();
+        db.<i class="f">add_epic</i>(<i class="f">new_item</i>(<i class="s">&quot;Launch&quot;</i>)).<i class="f">unwrap</i>();
+        db.<i class="f">add_story</i>(<i class="n">1</i>, <i class="f">new_item</i>(<i class="s">&quot;Poster&quot;</i>)).<i class="f">unwrap</i>();
+
+        db.<i class="f">remove_story</i>(<i class="n">2</i>).<i class="f">unwrap</i>();
+
+        <i class="m">assert!</i>(db.<i class="f">story</i>(<i class="n">2</i>).<i class="f">is_err</i>());
+        <i class="m">assert!</i>(db.<i class="f">epic</i>(<i class="n">1</i>).<i class="f">unwrap</i>().item.stories.<i class="f">is_empty</i>());
+        <i class="m">assert!</i>(<i class="m">matches!</i>(db.<i class="f">remove_story</i>(<i class="n">2</i>), <i class="t">Err</i>(<i class="t">JiraError</i>::<i class="t">NotFound</i> { kind: <i class="s">&quot;story&quot;</i>, id: <i class="n">2</i> })));
+    }
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/lib.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">pub</i> <i class="k">mod</i> changes;
+<i class="k">pub</i> <i class="k">mod</i> db;
+<i class="k">pub</i> <i class="k">mod</i> error;
+<i class="k">mod</i> io_utils;
+<i class="k">pub</i> <i class="k">mod</i> menu;
+<i class="k">pub</i> <i class="k">mod</i> models;
+<i class="k">mod</i> navigator;
+<i class="k">pub</i> <i class="k">mod</i> queries;
+<i class="k">mod</i> ui;</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test</code></figcaption><pre tabindex="0">error[E0425]: cannot find type `NewItem` in this scope
+error[E0422]: cannot find struct, variant or union type `NewItem` in this scope
+error[E0433]: cannot find type `Priority` in this scope
+error[E0422]: cannot find struct, variant or union type `Changes` in this scope
+error[E0433]: cannot find type `JiraError` in this scope
+error[E0599]: no method named `add_epic` found for struct `db::JiraDatabase` in the current scope
+... and 5 more
+error: could not compile `my-jira` (lib test) due to 26 previous errors; 1 warning emitted</pre></figure>
+<h3 id="green-4">Green</h3>
+<figure class="code"><figcaption><b>src/changes.rs</b><span>add at the top of the file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> clap::<i class="t">Args</i>;
+<i class="k">use</i> serde::<i class="t">Deserialize</i>;
+
+<i class="k">use</i> <i class="k">crate</i>::{
+    db::<i class="t">JiraDatabase</i>,
+    error::<i class="t">JiraError</i>,
+    models::{<i class="t">Epic</i>, <i class="t">Priority</i>, <i class="t">Status</i>, <i class="t">Story</i>},
+    queries::<i class="t">WithId</i>,
+};
+
+<i class="a">#[derive(Args, Deserialize, Debug)]</i>
+<i class="a">#[serde(deny_unknown_fields)]</i>
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">NewItem</i> {
+    <i class="k">pub</i> name: <i class="t">String</i>,
+    <i class="a">#[arg(short, long, default_value = &quot;&quot;)]</i>
+    <i class="a">#[serde(default)]</i>
+    <i class="k">pub</i> description: <i class="t">String</i>,
+    <i class="a">#[arg(short, long, value_enum, default_value_t)]</i>
+    <i class="a">#[serde(default)]</i>
+    <i class="k">pub</i> priority: <i class="t">Priority</i>,
+}
+
+<i class="c">/// `None` means &quot;leave it as it is&quot;.</i>
+<i class="a">#[derive(Args, Deserialize, Debug, Default)]</i>
+<i class="a">#[serde(deny_unknown_fields)]</i>
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">Changes</i> {
+    <i class="a">#[arg(short, long)]</i>
+    <i class="k">pub</i> name: <i class="t">Option</i>&lt;<i class="t">String</i>&gt;,
+    <i class="a">#[arg(short, long)]</i>
+    <i class="k">pub</i> description: <i class="t">Option</i>&lt;<i class="t">String</i>&gt;,
+    <i class="a">#[arg(short, long, value_enum)]</i>
+    <i class="k">pub</i> status: <i class="t">Option</i>&lt;<i class="t">Status</i>&gt;,
+    <i class="a">#[arg(short, long, value_enum)]</i>
+    <i class="k">pub</i> priority: <i class="t">Option</i>&lt;<i class="t">Priority</i>&gt;,
+}
+
+<i class="k">fn</i> <i class="f">valid_name</i>(name: <i class="t">String</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">String</i>, <i class="t">JiraError</i>&gt; {
+    <i class="k">match</i> name.<i class="f">trim</i>() {
+        <i class="s">&quot;&quot;</i> =&gt; <i class="t">Err</i>(<i class="t">JiraError</i>::<i class="t">Invalid</i>(<i class="s">&quot;the name must not be empty&quot;</i>)),
+        name =&gt; <i class="t">Ok</i>(name.<i class="f">to_owned</i>()),
+    }
+}
+
+<i class="k">impl</i> <i class="t">Changes</i> {
+    <i class="k">fn</i> <i class="f">apply</i>(
+        <i class="k">self</i>,
+        name: &amp;<i class="k">mut</i> <i class="t">String</i>,
+        description: &amp;<i class="k">mut</i> <i class="t">String</i>,
+        status: &amp;<i class="k">mut</i> <i class="t">Status</i>,
+        priority: &amp;<i class="k">mut</i> <i class="t">Priority</i>,
+    ) -&gt; <i class="t">Result</i>&lt;(), <i class="t">JiraError</i>&gt; {
+        <i class="k">let</i> <i class="k">Self</i> { name: <i class="t">None</i>, description: <i class="t">None</i>, status: <i class="t">None</i>, priority: <i class="t">None</i> } = <i class="k">self</i> <i class="k">else</i> {
+            <i class="k">if</i> <i class="k">let</i> <i class="t">Some</i>(new) = <i class="k">self</i>.name {
+                *name = <i class="f">valid_name</i>(new)?;
+            }
+            *description = <i class="k">self</i>.description.<i class="f">unwrap_or</i>(std::mem::<i class="f">take</i>(description));
+            *status = <i class="k">self</i>.status.<i class="f">unwrap_or</i>(*status);
+            *priority = <i class="k">self</i>.priority.<i class="f">unwrap_or</i>(*priority);
+            <i class="k">return</i> <i class="t">Ok</i>(());
+        };
+        <i class="t">Err</i>(<i class="t">JiraError</i>::<i class="t">Invalid</i>(<i class="s">&quot;nothing to change&quot;</i>))
+    }
+}
+
+<i class="k">impl</i> <i class="t">JiraDatabase</i> {
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">add_epic</i>(&amp;<i class="k">self</i>, new: <i class="t">NewItem</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">WithId</i>&lt;<i class="t">Epic</i>&gt;, <i class="t">JiraError</i>&gt; {
+        <i class="k">let</i> <i class="k">mut</i> item = <i class="t">Epic</i>::<i class="f">new</i>(<i class="f">valid_name</i>(new.name)?, new.description);
+        item.priority = new.priority;
+        <i class="k">let</i> id = <i class="k">self</i>.<i class="f">create_epic</i>(item.<i class="f">clone</i>())?;
+        <i class="t">Ok</i>(<i class="t">WithId</i> { id, item })
+    }
+
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">add_story</i>(&amp;<i class="k">self</i>, epic_id: u32, new: <i class="t">NewItem</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">WithId</i>&lt;<i class="t">Story</i>&gt;, <i class="t">JiraError</i>&gt; {
+        <i class="k">let</i> <i class="k">mut</i> item = <i class="t">Story</i>::<i class="f">new</i>(<i class="f">valid_name</i>(new.name)?, new.description);
+        item.priority = new.priority;
+        <i class="k">let</i> id = <i class="k">self</i>.<i class="f">create_story</i>(item.<i class="f">clone</i>(), epic_id)?;
+        <i class="t">Ok</i>(<i class="t">WithId</i> { id, item })
+    }
+
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">edit_epic</i>(&amp;<i class="k">self</i>, id: u32, changes: <i class="t">Changes</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">WithId</i>&lt;<i class="t">Epic</i>&gt;, <i class="t">JiraError</i>&gt; {
+        <i class="k">self</i>.<i class="f">update</i>(|state| {
+            <i class="k">let</i> epic = state.epics.<i class="f">get_mut</i>(&amp;id).<i class="f">ok_or</i>(<i class="t">JiraError</i>::<i class="f">no_epic</i>(id))?;
+            <i class="k">let</i> <i class="t">Epic</i> { name, description, status, priority, .. } = epic;
+            changes.<i class="f">apply</i>(name, description, status, priority)?;
+            <i class="t">Ok</i>(<i class="t">WithId</i> { id, item: epic.<i class="f">clone</i>() })
+        })
+    }
+
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">edit_story</i>(&amp;<i class="k">self</i>, id: u32, changes: <i class="t">Changes</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">WithId</i>&lt;<i class="t">Story</i>&gt;, <i class="t">JiraError</i>&gt; {
+        <i class="k">self</i>.<i class="f">update</i>(|state| {
+            <i class="k">let</i> story = state.stories.<i class="f">get_mut</i>(&amp;id).<i class="f">ok_or</i>(<i class="t">JiraError</i>::<i class="f">no_story</i>(id))?;
+            <i class="k">let</i> <i class="t">Story</i> { name, description, status, priority } = story;
+            changes.<i class="f">apply</i>(name, description, status, priority)?;
+            <i class="t">Ok</i>(<i class="t">WithId</i> { id, item: story.<i class="f">clone</i>() })
+        })
+    }
+
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">remove_story</i>(&amp;<i class="k">self</i>, id: u32) -&gt; <i class="t">Result</i>&lt;(), <i class="t">JiraError</i>&gt; {
+        <i class="k">self</i>.<i class="f">update</i>(|state| {
+            state.stories.<i class="f">remove</i>(&amp;id).<i class="f">ok_or</i>(<i class="t">JiraError</i>::<i class="f">no_story</i>(id))?;
+            <i class="k">for</i> epic <i class="k">in</i> state.epics.<i class="f">values_mut</i>() {
+                epic.stories.<i class="f">retain</i>(|story_id| *story_id != id);
+            }
+            <i class="t">Ok</i>(())
+        })
+    }
+}
+</code></pre></figure>
+<figure class="code"><figcaption><b>src/changes.rs</b><span>replace the line <code>    use crate::{db::test_utils::*, models::Status};</code></span></figcaption><pre tabindex="0"><code>    <i class="k">use</i> <i class="k">crate</i>::db::test_utils::*;</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test</code></figcaption><pre tabindex="0">test result: ok. 44 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<ul><li><strong><code>deny_unknown_fields</code></strong> turns a typo such as <code>&quot;prority&quot;</code> into an error. Without it, serde would ignore the field and report success.</li><li><strong>Destructuring a <code>&amp;mut Epic</code></strong> gives a separate <code>&amp;mut</code> to each field. The borrow checker allows that because the fields don't overlap.</li><li><strong>The rules sit in the core.</strong> A blank name is refused in the CLI and in the API, and there is only one place to change that.</li></ul>
+<h2 id="7-the-command-line">7. The command line</h2>
+<h3 id="red-test-the-parsing-and-the-output">Red: test the parsing and the output</h3>
+<p><code>run_epic</code> and <code>run_story</code> write to any <code>Write</code>, so a test can pass a <code>Vec&lt;u8&gt;</code> and read what would have been printed.</p>
+<figure class="code"><figcaption><b>src/cli.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="a">#[cfg(test)]</i>
+<i class="k">mod</i> tests {
+    <i class="k">use</i> <i class="k">super</i>::*;
+    <i class="k">use</i> <i class="k">crate</i>::db::test_utils::*;
+
+    <i class="c">/// Runs a command line and returns what it printed, without colours.</i>
+    <i class="k">fn</i> <i class="f">jira</i>(db: &amp;<i class="t">JiraDatabase</i>, line: &amp;str) -&gt; <i class="t">Result</i>&lt;<i class="t">String</i>&gt; {
+        <i class="k">let</i> cli = <i class="t">Cli</i>::<i class="f">try_parse_from</i>(line.<i class="f">split</i>(<i class="s">&#x27; &#x27;</i>))?;
+        <i class="k">let</i> <i class="k">mut</i> printer = <i class="t">Printer</i> { out: <i class="t">Vec</i>::<i class="f">new</i>(), json: cli.json };
+        <i class="k">match</i> cli.command {
+            <i class="t">Some</i>(<i class="t">Command</i>::<i class="t">Epic</i> { command }) =&gt; <i class="f">run_epic</i>(command, db, &amp;<i class="k">mut</i> printer)?,
+            <i class="t">Some</i>(<i class="t">Command</i>::<i class="t">Story</i> { command }) =&gt; <i class="f">run_story</i>(command, db, &amp;<i class="k">mut</i> printer)?,
+            other =&gt; <i class="m">panic!</i>(<i class="s">&quot;not a data command: {other:?}&quot;</i>),
+        }
+        <i class="k">let</i> text = <i class="t">String</i>::<i class="f">from_utf8</i>(printer.out)?;
+        <i class="t">Ok</i>(anstream::adapter::<i class="f">strip_str</i>(&amp;text).<i class="f">to_string</i>())
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">epics_should_be_added_listed_edited_and_removed</i>() {
+        <i class="k">let</i> db = <i class="f">mock_jira</i>();
+
+        <i class="k">let</i> added = <i class="f">jira</i>(&amp;db, <i class="s">&quot;jira epic add Launch --priority high&quot;</i>).<i class="f">unwrap</i>();
+        <i class="m">assert!</i>(added.<i class="f">contains</i>(<i class="s">&quot;   1  HIGH    OPEN         Launch&quot;</i>), <i class="s">&quot;{added}&quot;</i>);
+
+        <i class="f">jira</i>(&amp;db, <i class="s">&quot;jira epic edit 1 --status in-progress&quot;</i>).<i class="f">unwrap</i>();
+        <i class="k">let</i> list = <i class="f">jira</i>(&amp;db, <i class="s">&quot;jira epic list --status in-progress&quot;</i>).<i class="f">unwrap</i>();
+        <i class="m">assert!</i>(list.<i class="f">contains</i>(<i class="s">&quot;   1  HIGH    IN PROGRESS  Launch&quot;</i>), <i class="s">&quot;{list}&quot;</i>);
+        <i class="m">assert_eq!</i>(<i class="f">jira</i>(&amp;db, <i class="s">&quot;jira epic list --status closed&quot;</i>).<i class="f">unwrap</i>(), <i class="s">&quot;Nothing found.\n&quot;</i>);
+
+        <i class="m">assert_eq!</i>(<i class="f">jira</i>(&amp;db, <i class="s">&quot;jira epic rm 1&quot;</i>).<i class="f">unwrap</i>(), <i class="s">&quot;Removed epic 1.\n&quot;</i>);
+        <i class="m">assert!</i>(<i class="f">jira</i>(&amp;db, <i class="s">&quot;jira epic show 1&quot;</i>).<i class="f">is_err</i>());
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">showing_an_epic_should_include_its_stories</i>() {
+        <i class="k">let</i> db = <i class="f">mock_jira</i>();
+        <i class="f">jira</i>(&amp;db, <i class="s">&quot;jira epic add Launch -d Soon&quot;</i>).<i class="f">unwrap</i>();
+        <i class="f">jira</i>(&amp;db, <i class="s">&quot;jira story add 1 Poster&quot;</i>).<i class="f">unwrap</i>();
+
+        <i class="k">let</i> shown = <i class="f">jira</i>(&amp;db, <i class="s">&quot;jira epic show 1&quot;</i>).<i class="f">unwrap</i>();
+
+        <i class="m">assert!</i>(shown.<i class="f">contains</i>(<i class="s">&quot;Soon&quot;</i>), <i class="s">&quot;{shown}&quot;</i>);
+        <i class="m">assert!</i>(shown.<i class="f">contains</i>(<i class="s">&quot;   2  MEDIUM  OPEN         Poster&quot;</i>), <i class="s">&quot;{shown}&quot;</i>);
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">json_output_should_be_valid_json</i>() {
+        <i class="k">let</i> db = <i class="f">mock_jira</i>();
+        <i class="f">jira</i>(&amp;db, <i class="s">&quot;jira epic add Launch&quot;</i>).<i class="f">unwrap</i>();
+        <i class="f">jira</i>(&amp;db, <i class="s">&quot;jira story add 1 Poster&quot;</i>).<i class="f">unwrap</i>();
+
+        <i class="k">let</i> list = <i class="f">jira</i>(&amp;db, <i class="s">&quot;jira --json epic list&quot;</i>).<i class="f">unwrap</i>();
+        <i class="k">let</i> story = <i class="f">jira</i>(&amp;db, <i class="s">&quot;jira story show 2 --json&quot;</i>).<i class="f">unwrap</i>();
+
+        <i class="k">let</i> list: serde_json::<i class="t">Value</i> = serde_json::<i class="f">from_str</i>(&amp;list).<i class="f">unwrap</i>();
+        <i class="k">let</i> story: serde_json::<i class="t">Value</i> = serde_json::<i class="f">from_str</i>(&amp;story).<i class="f">unwrap</i>();
+        <i class="m">assert_eq!</i>(list[<i class="n">0</i>][<i class="s">&quot;id&quot;</i>], <i class="n">1</i>);
+        <i class="m">assert_eq!</i>(story[<i class="s">&quot;name&quot;</i>], <i class="s">&quot;Poster&quot;</i>);
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">no_command_should_mean_the_menu</i>() {
+        <i class="k">let</i> cli = <i class="t">Cli</i>::<i class="f">try_parse_from</i>([<i class="s">&quot;jira&quot;</i>]).<i class="f">unwrap</i>();
+        <i class="m">assert!</i>(cli.command.<i class="f">is_none</i>());
+        <i class="m">assert_eq!</i>(cli.file, <i class="s">&quot;./data/db.json&quot;</i>);
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">bad_values_should_be_refused_while_parsing</i>() {
+        <i class="m">assert!</i>(<i class="t">Cli</i>::<i class="f">try_parse_from</i>([<i class="s">&quot;jira&quot;</i>, <i class="s">&quot;epic&quot;</i>, <i class="s">&quot;list&quot;</i>, <i class="s">&quot;--status&quot;</i>, <i class="s">&quot;lost&quot;</i>]).<i class="f">is_err</i>());
+        <i class="m">assert!</i>(<i class="t">Cli</i>::<i class="f">try_parse_from</i>([<i class="s">&quot;jira&quot;</i>, <i class="s">&quot;epic&quot;</i>, <i class="s">&quot;show&quot;</i>, <i class="s">&quot;one&quot;</i>]).<i class="f">is_err</i>());
+    }
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/lib.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">pub</i> <i class="k">mod</i> changes;
+<i class="k">pub</i> <i class="k">mod</i> cli;
+<i class="k">pub</i> <i class="k">mod</i> db;
+<i class="k">pub</i> <i class="k">mod</i> error;
+<i class="k">mod</i> io_utils;
+<i class="k">pub</i> <i class="k">mod</i> menu;
+<i class="k">pub</i> <i class="k">mod</i> models;
+<i class="k">mod</i> navigator;
+<i class="k">pub</i> <i class="k">mod</i> queries;
+<i class="k">mod</i> ui;</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test</code></figcaption><pre tabindex="0">error[E0425]: cannot find type `JiraDatabase` in this scope
+error[E0422]: cannot find struct, variant or union type `Printer` in this scope
+error[E0433]: cannot find type `Command` in this scope
+error[E0107]: enum takes 2 generic arguments but 1 generic argument was supplied
+error[E0433]: cannot find type `Cli` in this scope
+error[E0425]: cannot find function `run_epic` in this scope
+... and 1 more
+error: could not compile `my-jira` (lib test) due to 11 previous errors; 1 warning emitted</pre></figure>
+<h3 id="green-describe-the-commands-as-types">Green: describe the commands as types</h3>
+<figure class="code"><figcaption><b>src/cli.rs</b><span>add at the top of the file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> std::{io::<i class="t">Write</i>, net::<i class="t">SocketAddr</i>};
+
+<i class="k">use</i> anstyle::{<i class="t">AnsiColor</i>, <i class="t">Style</i>};
+<i class="k">use</i> anyhow::<i class="t">Result</i>;
+<i class="k">use</i> clap::{<i class="t">Parser</i>, <i class="t">Subcommand</i>};
+<i class="k">use</i> serde::<i class="t">Serialize</i>;
+
+<i class="k">use</i> <i class="k">crate</i>::{
+    changes::{<i class="t">Changes</i>, <i class="t">NewItem</i>},
+    db::<i class="t">JiraDatabase</i>,
+    models::{<i class="t">Item</i>, <i class="t">Status</i>},
+    queries::{<i class="t">Filter</i>, <i class="t">WithId</i>},
+};
+
+<i class="c">/// Track epics and stories. Without a command, opens the interactive menu.</i>
+<i class="a">#[derive(Parser, Debug)]</i>
+<i class="a">#[command(name = &quot;jira&quot;, version)]</i>
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">Cli</i> {
+    <i class="c">/// Where the data is stored</i>
+    <i class="a">#[arg(long, global = true, default_value = &quot;./data/db.json&quot;)]</i>
+    <i class="k">pub</i> file: <i class="t">String</i>,
+    <i class="c">/// Print JSON instead of a table</i>
+    <i class="a">#[arg(long, global = true)]</i>
+    <i class="k">pub</i> json: bool,
+    <i class="a">#[command(subcommand)]</i>
+    <i class="k">pub</i> command: <i class="t">Option</i>&lt;<i class="t">Command</i>&gt;,
+}
+
+<i class="a">#[derive(Subcommand, Debug)]</i>
+<i class="k">pub</i> <i class="k">enum</i> <i class="t">Command</i> {
+    <i class="c">/// Work with epics</i>
+    <i class="t">Epic</i> {
+        <i class="a">#[command(subcommand)]</i>
+        command: <i class="t">EpicCommand</i>,
+    },
+    <i class="c">/// Work with stories</i>
+    <i class="t">Story</i> {
+        <i class="a">#[command(subcommand)]</i>
+        command: <i class="t">StoryCommand</i>,
+    },
+    <i class="c">/// Start the HTTP API</i>
+    <i class="t">Serve</i> {
+        <i class="a">#[arg(long, default_value = &quot;127.0.0.1:3000&quot;)]</i>
+        addr: <i class="t">SocketAddr</i>,
+    },
+}
+
+<i class="a">#[derive(Subcommand, Debug)]</i>
+<i class="k">pub</i> <i class="k">enum</i> <i class="t">EpicCommand</i> {
+    <i class="c">/// Create an epic</i>
+    <i class="t">Add</i>(<i class="t">NewItem</i>),
+    <i class="c">/// List epics, most urgent first</i>
+    <i class="t">List</i>(<i class="t">Filter</i>),
+    <i class="c">/// Show an epic and its stories</i>
+    <i class="t">Show</i> { id: u32 },
+    <i class="c">/// Change an epic</i>
+    <i class="t">Edit</i> {
+        id: u32,
+        <i class="a">#[command(flatten)]</i>
+        changes: <i class="t">Changes</i>,
+    },
+    <i class="c">/// Delete an epic and all of its stories</i>
+    <i class="t">Rm</i> { id: u32 },
+}
+
+<i class="a">#[derive(Subcommand, Debug)]</i>
+<i class="k">pub</i> <i class="k">enum</i> <i class="t">StoryCommand</i> {
+    <i class="c">/// Create a story in an epic</i>
+    <i class="t">Add</i> {
+        epic_id: u32,
+        <i class="a">#[command(flatten)]</i>
+        new: <i class="t">NewItem</i>,
+    },
+    <i class="c">/// List the stories of an epic, most urgent first</i>
+    <i class="t">List</i> {
+        epic_id: u32,
+        <i class="a">#[command(flatten)]</i>
+        filter: <i class="t">Filter</i>,
+    },
+    <i class="c">/// Show a story</i>
+    <i class="t">Show</i> { id: u32 },
+    <i class="c">/// Change a story</i>
+    <i class="t">Edit</i> {
+        id: u32,
+        <i class="a">#[command(flatten)]</i>
+        changes: <i class="t">Changes</i>,
+    },
+    <i class="c">/// Delete a story</i>
+    <i class="t">Rm</i> { id: u32 },
+}
+
+<i class="k">pub</i> <i class="k">fn</i> <i class="f">run_epic</i>(
+    command: <i class="t">EpicCommand</i>,
+    db: &amp;<i class="t">JiraDatabase</i>,
+    printer: &amp;<i class="k">mut</i> <i class="t">Printer</i>&lt;<i class="k">impl</i> <i class="t">Write</i>&gt;,
+) -&gt; <i class="t">Result</i>&lt;()&gt; {
+    <i class="k">match</i> command {
+        <i class="t">EpicCommand</i>::<i class="t">Add</i>(new) =&gt; printer.<i class="f">item</i>(&amp;db.<i class="f">add_epic</i>(new)?),
+        <i class="t">EpicCommand</i>::<i class="t">List</i>(filter) =&gt; printer.<i class="f">list</i>(&amp;db.<i class="f">epics</i>(&amp;filter)?),
+        <i class="t">EpicCommand</i>::<i class="t">Show</i> { id } =&gt; {
+            printer.<i class="f">item</i>(&amp;db.<i class="f">epic</i>(id)?)?;
+            <i class="k">if</i> !printer.json {
+                <i class="m">writeln!</i>(printer.out, <i class="s">&quot;\nStories&quot;</i>)?;
+                printer.<i class="f">list</i>(&amp;db.<i class="f">stories</i>(id, &amp;<i class="t">Filter</i>::<i class="f">default</i>())?)?;
+            }
+            <i class="t">Ok</i>(())
+        }
+        <i class="t">EpicCommand</i>::<i class="t">Edit</i> { id, changes } =&gt; printer.<i class="f">item</i>(&amp;db.<i class="f">edit_epic</i>(id, changes)?),
+        <i class="t">EpicCommand</i>::<i class="t">Rm</i> { id } =&gt; {
+            db.<i class="f">delete_epic</i>(id)?;
+            printer.<i class="f">removed</i>(<i class="s">&quot;epic&quot;</i>, id)
+        }
+    }
+}
+
+<i class="k">pub</i> <i class="k">fn</i> <i class="f">run_story</i>(
+    command: <i class="t">StoryCommand</i>,
+    db: &amp;<i class="t">JiraDatabase</i>,
+    printer: &amp;<i class="k">mut</i> <i class="t">Printer</i>&lt;<i class="k">impl</i> <i class="t">Write</i>&gt;,
+) -&gt; <i class="t">Result</i>&lt;()&gt; {
+    <i class="k">match</i> command {
+        <i class="t">StoryCommand</i>::<i class="t">Add</i> { epic_id, new } =&gt; printer.<i class="f">item</i>(&amp;db.<i class="f">add_story</i>(epic_id, new)?),
+        <i class="t">StoryCommand</i>::<i class="t">List</i> { epic_id, filter } =&gt; printer.<i class="f">list</i>(&amp;db.<i class="f">stories</i>(epic_id, &amp;filter)?),
+        <i class="t">StoryCommand</i>::<i class="t">Show</i> { id } =&gt; printer.<i class="f">item</i>(&amp;db.<i class="f">story</i>(id)?),
+        <i class="t">StoryCommand</i>::<i class="t">Edit</i> { id, changes } =&gt; printer.<i class="f">item</i>(&amp;db.<i class="f">edit_story</i>(id, changes)?),
+        <i class="t">StoryCommand</i>::<i class="t">Rm</i> { id } =&gt; {
+            db.<i class="f">remove_story</i>(id)?;
+            printer.<i class="f">removed</i>(<i class="s">&quot;story&quot;</i>, id)
+        }
+    }
+}
+
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">Printer</i>&lt;<i class="t">W</i>: <i class="t">Write</i>&gt; {
+    <i class="k">pub</i> out: <i class="t">W</i>,
+    <i class="k">pub</i> json: bool,
+}
+
+<i class="k">impl</i>&lt;<i class="t">W</i>: <i class="t">Write</i>&gt; <i class="t">Printer</i>&lt;<i class="t">W</i>&gt; {
+    <i class="k">fn</i> list&lt;<i class="t">T</i>: <i class="t">Item</i>&gt;(&amp;<i class="k">mut</i> <i class="k">self</i>, items: &amp;[<i class="t">WithId</i>&lt;<i class="t">T</i>&gt;]) -&gt; <i class="t">Result</i>&lt;()&gt; {
+        <i class="k">if</i> <i class="k">self</i>.json {
+            <i class="k">return</i> <i class="k">self</i>.<i class="f">write_json</i>(items);
+        }
+        <i class="k">if</i> items.<i class="f">is_empty</i>() {
+            <i class="m">writeln!</i>(<i class="k">self</i>.out, <i class="s">&quot;Nothing found.&quot;</i>)?;
+            <i class="k">return</i> <i class="t">Ok</i>(());
+        }
+        <i class="m">writeln!</i>(<i class="k">self</i>.out, <i class="s">&quot;  ID  PRIO    STATUS       NAME&quot;</i>)?;
+        <i class="k">for</i> <i class="t">WithId</i> { id, item } <i class="k">in</i> items {
+            <i class="k">let</i> (status, style) = (item.<i class="f">status</i>(), <i class="f">status_style</i>(item.<i class="f">status</i>()));
+            <i class="m">writeln!</i>(
+                <i class="k">self</i>.out,
+                <i class="s">&quot;{id:&gt;4}  {:&lt;6}  {style}{status:&lt;11}{style:#}  {}&quot;</i>,
+                item.<i class="f">priority</i>(),
+                item.<i class="f">name</i>()
+            )?;
+        }
+        <i class="t">Ok</i>(())
+    }
+
+    <i class="k">fn</i> item&lt;<i class="t">T</i>: <i class="t">Item</i>&gt;(&amp;<i class="k">mut</i> <i class="k">self</i>, found: &amp;<i class="t">WithId</i>&lt;<i class="t">T</i>&gt;) -&gt; <i class="t">Result</i>&lt;()&gt; {
+        <i class="k">if</i> <i class="k">self</i>.json {
+            <i class="k">return</i> <i class="k">self</i>.<i class="f">write_json</i>(found);
+        }
+        <i class="k">self</i>.<i class="f">list</i>(std::slice::<i class="f">from_ref</i>(found))?;
+        <i class="k">if</i> !found.item.<i class="f">description</i>().<i class="f">is_empty</i>() {
+            <i class="m">writeln!</i>(<i class="k">self</i>.out, <i class="s">&quot;\n{}&quot;</i>, found.item.<i class="f">description</i>())?;
+        }
+        <i class="t">Ok</i>(())
+    }
+
+    <i class="k">fn</i> <i class="f">removed</i>(&amp;<i class="k">mut</i> <i class="k">self</i>, kind: &amp;str, id: u32) -&gt; <i class="t">Result</i>&lt;()&gt; {
+        <i class="k">if</i> !<i class="k">self</i>.json {
+            <i class="m">writeln!</i>(<i class="k">self</i>.out, <i class="s">&quot;Removed {kind} {id}.&quot;</i>)?;
+        }
+        <i class="t">Ok</i>(())
+    }
+
+    <i class="k">fn</i> <i class="f">write_json</i>(&amp;<i class="k">mut</i> <i class="k">self</i>, value: &amp;(<i class="k">impl</i> <i class="t">Serialize</i> + ?<i class="t">Sized</i>)) -&gt; <i class="t">Result</i>&lt;()&gt; {
+        <i class="m">writeln!</i>(<i class="k">self</i>.out, <i class="s">&quot;{}&quot;</i>, serde_json::<i class="f">to_string_pretty</i>(value)?)?;
+        <i class="t">Ok</i>(())
+    }
+}
+
+<i class="k">fn</i> <i class="f">status_style</i>(status: <i class="t">Status</i>) -&gt; <i class="t">Style</i> {
+    <i class="k">match</i> status {
+        <i class="t">Status</i>::<i class="t">Open</i> =&gt; <i class="t">AnsiColor</i>::<i class="t">Cyan</i>,
+        <i class="t">Status</i>::<i class="t">InProgress</i> =&gt; <i class="t">AnsiColor</i>::<i class="t">Yellow</i>,
+        <i class="t">Status</i>::<i class="t">Resolved</i> =&gt; <i class="t">AnsiColor</i>::<i class="t">Green</i>,
+        <i class="t">Status</i>::<i class="t">Closed</i> =&gt; <i class="t">AnsiColor</i>::<i class="t">BrightBlack</i>,
+    }
+    .<i class="f">on_default</i>()
+}
+</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test</code></figcaption><pre tabindex="0">test result: ok. 49 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<ul><li><strong>clap reads your types.</strong> Each enum variant is a subcommand, each field an argument, and each <code>///</code> comment becomes help text. Try <code>jira epic --help</code> later.</li><li><strong><code>#[command(flatten)]</code></strong> pulls in <code>NewItem</code>, <code>Changes</code> and <code>Filter</code> from the core, so their options never drift apart from the API's fields.</li><li><strong>Pad first, then colour.</strong> Colour codes are invisible characters. If they were inside the padded text, the columns would no longer line up. <code>{style}</code> switches the colour on and <code>{style:#}</code> switches it off.</li></ul>
+<h2 id="8-the-api">8. The API</h2>
+<div class="tw"><table><thead><tr><th>Request</th><th>Does</th></tr></thead><tbody><tr><td><code>GET /epics?status=Open&amp;priority=High&amp;search=log</code></td><td>List epics</td></tr><tr><td><code>POST /epics</code></td><td>Create an epic</td></tr><tr><td><code>GET</code>, <code>PATCH</code>, <code>DELETE /epics/:id</code></td><td>Read, change or delete one epic</td></tr><tr><td><code>GET</code>, <code>POST /epics/:id/stories</code></td><td>List or create its stories</td></tr><tr><td><code>GET</code>, <code>PATCH</code>, <code>DELETE /stories/:id</code></td><td>Read, change or delete one story</td></tr></tbody></table></div>
+<h3 id="red-5">Red</h3>
+<p><code>oneshot</code> from the <code>tower</code> crate hands one request straight to the router. No port is opened.</p>
+<figure class="code"><figcaption><b>src/api.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="a">#[cfg(test)]</i>
+<i class="k">mod</i> tests {
+    <i class="k">use</i> <i class="k">super</i>::*;
+    <i class="k">use</i> <i class="k">crate</i>::db::test_utils::*;
+    <i class="k">use</i> axum::{body::<i class="t">Body</i>, http::<i class="t">Request</i>};
+    <i class="k">use</i> http_body_util::<i class="t">BodyExt</i>;
+    <i class="k">use</i> serde_json::{json, <i class="t">Value</i>};
+    <i class="k">use</i> tower::<i class="t">ServiceExt</i>;
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">send</i>(app: &amp;<i class="t">Router</i>, method: &amp;str, path: &amp;str, body: <i class="t">Value</i>) -&gt; (<i class="t">StatusCode</i>, <i class="t">Value</i>) {
+        <i class="k">let</i> request = <i class="t">Request</i>::<i class="f">builder</i>()
+            .<i class="f">method</i>(method)
+            .<i class="f">uri</i>(path)
+            .<i class="f">header</i>(<i class="s">&quot;content-type&quot;</i>, <i class="s">&quot;application/json&quot;</i>)
+            .<i class="f">body</i>(<i class="k">if</i> body.<i class="f">is_null</i>() { <i class="t">Body</i>::<i class="f">empty</i>() } <i class="k">else</i> { <i class="t">Body</i>::<i class="f">from</i>(body.<i class="f">to_string</i>()) })
+            .<i class="f">unwrap</i>();
+        <i class="k">let</i> response = app.<i class="f">clone</i>().<i class="f">oneshot</i>(request).<i class="k">await</i>.<i class="f">unwrap</i>();
+        <i class="k">let</i> status = response.<i class="f">status</i>();
+        <i class="k">let</i> bytes = response.<i class="f">into_body</i>().<i class="f">collect</i>().<i class="k">await</i>.<i class="f">unwrap</i>().<i class="f">to_bytes</i>();
+        (status, serde_json::<i class="f">from_slice</i>(&amp;bytes).<i class="f">unwrap_or</i>(<i class="t">Value</i>::<i class="t">Null</i>))
+    }
+
+    <i class="k">fn</i> <i class="f">app</i>() -&gt; <i class="t">Router</i> {
+        <i class="f">router</i>(<i class="t">Arc</i>::<i class="f">new</i>(<i class="f">mock_jira</i>()))
+    }
+
+    <i class="a">#[tokio::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">epics_should_be_created_read_changed_and_deleted</i>() {
+        <i class="k">let</i> app = <i class="f">app</i>();
+
+        <i class="k">let</i> new = <i class="m">json!</i>({ <i class="s">&quot;name&quot;</i>: <i class="s">&quot;Launch&quot;</i>, <i class="s">&quot;priority&quot;</i>: <i class="s">&quot;High&quot;</i> });
+        <i class="k">let</i> (status, epic) = <i class="f">send</i>(&amp;app, <i class="s">&quot;POST&quot;</i>, <i class="s">&quot;/epics&quot;</i>, new).<i class="k">await</i>;
+        <i class="m">assert_eq!</i>(status, <i class="t">StatusCode</i>::<i class="t">CREATED</i>);
+        <i class="m">assert_eq!</i>(epic[<i class="s">&quot;id&quot;</i>], <i class="n">1</i>);
+        <i class="m">assert_eq!</i>(epic[<i class="s">&quot;status&quot;</i>], <i class="s">&quot;Open&quot;</i>);
+
+        <i class="k">let</i> change = <i class="m">json!</i>({ <i class="s">&quot;status&quot;</i>: <i class="s">&quot;InProgress&quot;</i> });
+        <i class="k">let</i> (status, epic) = <i class="f">send</i>(&amp;app, <i class="s">&quot;PATCH&quot;</i>, <i class="s">&quot;/epics/1&quot;</i>, change).<i class="k">await</i>;
+        <i class="m">assert_eq!</i>((status, &amp;epic[<i class="s">&quot;name&quot;</i>]), (<i class="t">StatusCode</i>::<i class="t">OK</i>, &amp;<i class="m">json!</i>(<i class="s">&quot;Launch&quot;</i>)));
+        <i class="m">assert_eq!</i>(<i class="f">send</i>(&amp;app, <i class="s">&quot;GET&quot;</i>, <i class="s">&quot;/epics/1&quot;</i>, <i class="t">Value</i>::<i class="t">Null</i>).<i class="k">await</i>, (<i class="t">StatusCode</i>::<i class="t">OK</i>, epic));
+
+        <i class="k">let</i> (status, _) = <i class="f">send</i>(&amp;app, <i class="s">&quot;DELETE&quot;</i>, <i class="s">&quot;/epics/1&quot;</i>, <i class="t">Value</i>::<i class="t">Null</i>).<i class="k">await</i>;
+        <i class="m">assert_eq!</i>(status, <i class="t">StatusCode</i>::<i class="t">NO_CONTENT</i>);
+        <i class="k">let</i> (status, error) = <i class="f">send</i>(&amp;app, <i class="s">&quot;GET&quot;</i>, <i class="s">&quot;/epics/1&quot;</i>, <i class="t">Value</i>::<i class="t">Null</i>).<i class="k">await</i>;
+        <i class="m">assert_eq!</i>(status, <i class="t">StatusCode</i>::<i class="t">NOT_FOUND</i>);
+        <i class="m">assert_eq!</i>(error, <i class="m">json!</i>({ <i class="s">&quot;error&quot;</i>: <i class="s">&quot;epic 1 does not exist&quot;</i> }));
+    }
+
+    <i class="a">#[tokio::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">stories_should_live_under_their_epic</i>() {
+        <i class="k">let</i> app = <i class="f">app</i>();
+        <i class="f">send</i>(&amp;app, <i class="s">&quot;POST&quot;</i>, <i class="s">&quot;/epics&quot;</i>, <i class="m">json!</i>({ <i class="s">&quot;name&quot;</i>: <i class="s">&quot;Launch&quot;</i> })).<i class="k">await</i>;
+
+        <i class="k">let</i> new = <i class="m">json!</i>({ <i class="s">&quot;name&quot;</i>: <i class="s">&quot;Poster&quot;</i> });
+        <i class="k">let</i> (status, story) = <i class="f">send</i>(&amp;app, <i class="s">&quot;POST&quot;</i>, <i class="s">&quot;/epics/1/stories&quot;</i>, new.<i class="f">clone</i>()).<i class="k">await</i>;
+        <i class="m">assert_eq!</i>((status, &amp;story[<i class="s">&quot;id&quot;</i>]), (<i class="t">StatusCode</i>::<i class="t">CREATED</i>, &amp;<i class="m">json!</i>(<i class="n">2</i>)));
+        <i class="k">let</i> (_, stories) = <i class="f">send</i>(&amp;app, <i class="s">&quot;GET&quot;</i>, <i class="s">&quot;/epics/1/stories&quot;</i>, <i class="t">Value</i>::<i class="t">Null</i>).<i class="k">await</i>;
+        <i class="m">assert_eq!</i>(stories, <i class="m">json!</i>([story]));
+
+        <i class="k">let</i> change = <i class="m">json!</i>({ <i class="s">&quot;priority&quot;</i>: <i class="s">&quot;Low&quot;</i> });
+        <i class="m">assert_eq!</i>(<i class="f">send</i>(&amp;app, <i class="s">&quot;PATCH&quot;</i>, <i class="s">&quot;/stories/2&quot;</i>, change).<i class="k">await</i>.<i class="n">1</i>[<i class="s">&quot;priority&quot;</i>], <i class="s">&quot;Low&quot;</i>);
+        <i class="m">assert_eq!</i>(<i class="f">send</i>(&amp;app, <i class="s">&quot;GET&quot;</i>, <i class="s">&quot;/stories/2&quot;</i>, <i class="t">Value</i>::<i class="t">Null</i>).<i class="k">await</i>.<i class="n">0</i>, <i class="t">StatusCode</i>::<i class="t">OK</i>);
+        <i class="m">assert_eq!</i>(<i class="f">send</i>(&amp;app, <i class="s">&quot;DELETE&quot;</i>, <i class="s">&quot;/stories/2&quot;</i>, <i class="t">Value</i>::<i class="t">Null</i>).<i class="k">await</i>.<i class="n">0</i>, <i class="t">StatusCode</i>::<i class="t">NO_CONTENT</i>);
+        <i class="m">assert_eq!</i>(<i class="f">send</i>(&amp;app, <i class="s">&quot;DELETE&quot;</i>, <i class="s">&quot;/stories/2&quot;</i>, <i class="t">Value</i>::<i class="t">Null</i>).<i class="k">await</i>.<i class="n">0</i>, <i class="t">StatusCode</i>::<i class="t">NOT_FOUND</i>);
+        <i class="m">assert_eq!</i>(<i class="f">send</i>(&amp;app, <i class="s">&quot;POST&quot;</i>, <i class="s">&quot;/epics/9/stories&quot;</i>, new).<i class="k">await</i>.<i class="n">0</i>, <i class="t">StatusCode</i>::<i class="t">NOT_FOUND</i>);
+    }
+
+    <i class="a">#[tokio::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">the_query_string_should_filter</i>() {
+        <i class="k">let</i> app = <i class="f">app</i>();
+        <i class="f">send</i>(&amp;app, <i class="s">&quot;POST&quot;</i>, <i class="s">&quot;/epics&quot;</i>, <i class="m">json!</i>({ <i class="s">&quot;name&quot;</i>: <i class="s">&quot;Login&quot;</i>, <i class="s">&quot;priority&quot;</i>: <i class="s">&quot;High&quot;</i> })).<i class="k">await</i>;
+        <i class="f">send</i>(&amp;app, <i class="s">&quot;POST&quot;</i>, <i class="s">&quot;/epics&quot;</i>, <i class="m">json!</i>({ <i class="s">&quot;name&quot;</i>: <i class="s">&quot;Billing&quot;</i> })).<i class="k">await</i>;
+
+        <i class="k">let</i> (_, all) = <i class="f">send</i>(&amp;app, <i class="s">&quot;GET&quot;</i>, <i class="s">&quot;/epics&quot;</i>, <i class="t">Value</i>::<i class="t">Null</i>).<i class="k">await</i>;
+        <i class="k">let</i> (_, high) = <i class="f">send</i>(&amp;app, <i class="s">&quot;GET&quot;</i>, <i class="s">&quot;/epics?priority=High&amp;search=log&quot;</i>, <i class="t">Value</i>::<i class="t">Null</i>).<i class="k">await</i>;
+        <i class="k">let</i> (status, _) = <i class="f">send</i>(&amp;app, <i class="s">&quot;GET&quot;</i>, <i class="s">&quot;/epics?colour=red&quot;</i>, <i class="t">Value</i>::<i class="t">Null</i>).<i class="k">await</i>;
+
+        <i class="m">assert_eq!</i>(all.<i class="f">as_array</i>().<i class="f">unwrap</i>().<i class="f">len</i>(), <i class="n">2</i>);
+        <i class="m">assert_eq!</i>(high.<i class="f">as_array</i>().<i class="f">unwrap</i>().<i class="f">len</i>(), <i class="n">1</i>);
+        <i class="m">assert_eq!</i>(status, <i class="t">StatusCode</i>::<i class="t">BAD_REQUEST</i>);
+    }
+
+    <i class="a">#[tokio::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">invalid_bodies_should_be_refused</i>() {
+        <i class="k">let</i> app = <i class="f">app</i>();
+        <i class="k">for</i> body <i class="k">in</i> [<i class="m">json!</i>({ <i class="s">&quot;name&quot;</i>: <i class="s">&quot; &quot;</i> }), <i class="m">json!</i>({}), <i class="m">json!</i>({ <i class="s">&quot;name&quot;</i>: <i class="s">&quot;x&quot;</i>, <i class="s">&quot;prority&quot;</i>: <i class="s">&quot;Low&quot;</i> })] {
+            <i class="k">let</i> (status, _) = <i class="f">send</i>(&amp;app, <i class="s">&quot;POST&quot;</i>, <i class="s">&quot;/epics&quot;</i>, body.<i class="f">clone</i>()).<i class="k">await</i>;
+            <i class="m">assert_eq!</i>(status, <i class="t">StatusCode</i>::<i class="t">UNPROCESSABLE_ENTITY</i>, <i class="s">&quot;{body}&quot;</i>);
+        }
+    }
+
+    <i class="a">#[tokio::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">storage_details_should_stay_on_the_server</i>() {
+        <i class="k">let</i> app = <i class="f">router</i>(<i class="t">Arc</i>::<i class="f">new</i>(<i class="t">JiraDatabase</i>::<i class="f">new</i>(<i class="s">&quot;/secret/place/db.json&quot;</i>.<i class="f">to_owned</i>())));
+        <i class="k">let</i> (status, error) = <i class="f">send</i>(&amp;app, <i class="s">&quot;GET&quot;</i>, <i class="s">&quot;/epics&quot;</i>, <i class="t">Value</i>::<i class="t">Null</i>).<i class="k">await</i>;
+        <i class="m">assert_eq!</i>(status, <i class="t">StatusCode</i>::<i class="t">INTERNAL_SERVER_ERROR</i>);
+        <i class="m">assert_eq!</i>(error, <i class="m">json!</i>({ <i class="s">&quot;error&quot;</i>: <i class="s">&quot;internal error&quot;</i> }));
+    }
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/lib.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">pub</i> <i class="k">mod</i> api;
+<i class="k">pub</i> <i class="k">mod</i> changes;
+<i class="k">pub</i> <i class="k">mod</i> cli;
+<i class="k">pub</i> <i class="k">mod</i> db;
+<i class="k">pub</i> <i class="k">mod</i> error;
+<i class="k">mod</i> io_utils;
+<i class="k">pub</i> <i class="k">mod</i> menu;
+<i class="k">pub</i> <i class="k">mod</i> models;
+<i class="k">mod</i> navigator;
+<i class="k">pub</i> <i class="k">mod</i> queries;
+<i class="k">mod</i> ui;</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test</code></figcaption><pre tabindex="0">error[E0425]: cannot find type `Router` in this scope
+error[E0425]: cannot find type `StatusCode` in this scope
+error[E0433]: cannot find type `Arc` in this scope
+error[E0433]: cannot find type `JiraDatabase` in this scope
+error[E0425]: cannot find function `router` in this scope
+error[E0433]: cannot find type `StatusCode` in this scope
+error: could not compile `my-jira` (lib test) due to 21 previous errors; 1 warning emitted</pre></figure>
+<h3 id="green-5">Green</h3>
+<figure class="code"><figcaption><b>src/api.rs</b><span>add at the top of the file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> std::{net::<i class="t">SocketAddr</i>, sync::<i class="t">Arc</i>};
+
+<i class="k">use</i> axum::{
+    extract::{<i class="t">Path</i>, <i class="t">Query</i>, <i class="t">State</i>},
+    http::<i class="t">StatusCode</i>,
+    response::{<i class="t">IntoResponse</i>, <i class="t">Response</i>},
+    routing::get,
+    <i class="t">Json</i>, <i class="t">Router</i>,
+};
+<i class="k">use</i> serde_json::json;
+
+<i class="k">use</i> <i class="k">crate</i>::{
+    changes::{<i class="t">Changes</i>, <i class="t">NewItem</i>},
+    db::<i class="t">JiraDatabase</i>,
+    error::<i class="t">JiraError</i>,
+    models::{<i class="t">Epic</i>, <i class="t">Story</i>},
+    queries::{<i class="t">Filter</i>, <i class="t">WithId</i>},
+};
+
+<i class="k">type</i> <i class="t">Db</i> = <i class="t">State</i>&lt;<i class="t">Arc</i>&lt;<i class="t">JiraDatabase</i>&gt;&gt;;
+<i class="k">type</i> <i class="t">Reply</i>&lt;<i class="t">T</i>&gt; = <i class="t">Result</i>&lt;<i class="t">Json</i>&lt;<i class="t">T</i>&gt;, <i class="t">JiraError</i>&gt;;
+<i class="k">type</i> <i class="t">Created</i>&lt;<i class="t">T</i>&gt; = <i class="t">Result</i>&lt;(<i class="t">StatusCode</i>, <i class="t">Json</i>&lt;<i class="t">T</i>&gt;), <i class="t">JiraError</i>&gt;;
+
+<i class="k">pub</i> <i class="k">fn</i> <i class="f">router</i>(db: <i class="t">Arc</i>&lt;<i class="t">JiraDatabase</i>&gt;) -&gt; <i class="t">Router</i> {
+    <i class="t">Router</i>::<i class="f">new</i>()
+        .<i class="f">route</i>(<i class="s">&quot;/epics&quot;</i>, <i class="f">get</i>(list_epics).<i class="f">post</i>(add_epic))
+        .<i class="f">route</i>(<i class="s">&quot;/epics/:id&quot;</i>, <i class="f">get</i>(show_epic).<i class="f">patch</i>(edit_epic).<i class="f">delete</i>(remove_epic))
+        .<i class="f">route</i>(<i class="s">&quot;/epics/:id/stories&quot;</i>, <i class="f">get</i>(list_stories).<i class="f">post</i>(add_story))
+        .<i class="f">route</i>(<i class="s">&quot;/stories/:id&quot;</i>, <i class="f">get</i>(show_story).<i class="f">patch</i>(edit_story).<i class="f">delete</i>(remove_story))
+        .<i class="f">with_state</i>(db)
+}
+
+<i class="k">pub</i> <i class="k">async</i> <i class="k">fn</i> <i class="f">serve</i>(db: <i class="t">JiraDatabase</i>, addr: <i class="t">SocketAddr</i>) -&gt; anyhow::<i class="t">Result</i>&lt;()&gt; {
+    <i class="k">let</i> listener = tokio::net::<i class="t">TcpListener</i>::<i class="f">bind</i>(addr).<i class="k">await</i>?;
+    <i class="m">println!</i>(<i class="s">&quot;Listening on http://{} (Ctrl+C to stop)&quot;</i>, listener.<i class="f">local_addr</i>()?);
+    axum::<i class="f">serve</i>(listener, <i class="f">router</i>(<i class="t">Arc</i>::<i class="f">new</i>(db)))
+        .<i class="f">with_graceful_shutdown</i>(<i class="k">async</i> {
+            <i class="k">let</i> _ = tokio::signal::<i class="f">ctrl_c</i>().<i class="k">await</i>;
+        })
+        .<i class="k">await</i>?;
+    <i class="t">Ok</i>(())
+}
+
+<i class="k">impl</i> <i class="t">IntoResponse</i> <i class="k">for</i> <i class="t">JiraError</i> {
+    <i class="k">fn</i> <i class="f">into_response</i>(<i class="k">self</i>) -&gt; <i class="t">Response</i> {
+        <i class="k">let</i> status = <i class="k">match</i> &amp;<i class="k">self</i> {
+            <i class="k">Self</i>::<i class="t">NotFound</i> { .. } =&gt; <i class="t">StatusCode</i>::<i class="t">NOT_FOUND</i>,
+            <i class="k">Self</i>::<i class="t">Invalid</i>(_) =&gt; <i class="t">StatusCode</i>::<i class="t">UNPROCESSABLE_ENTITY</i>,
+            <i class="k">Self</i>::<i class="t">Storage</i>(cause) =&gt; {
+                <i class="m">eprintln!</i>(<i class="s">&quot;storage error: {cause:#}&quot;</i>);
+                <i class="k">let</i> body = <i class="t">Json</i>(<i class="m">json!</i>({ <i class="s">&quot;error&quot;</i>: <i class="s">&quot;internal error&quot;</i> }));
+                <i class="k">return</i> (<i class="t">StatusCode</i>::<i class="t">INTERNAL_SERVER_ERROR</i>, body).<i class="f">into_response</i>();
+            }
+        };
+        (status, <i class="t">Json</i>(<i class="m">json!</i>({ <i class="s">&quot;error&quot;</i>: <i class="k">self</i>.<i class="f">to_string</i>() }))).<i class="f">into_response</i>()
+    }
+}
+
+<i class="c">/// Runs file access on a thread where waiting is allowed.</i>
+<i class="k">async</i> <i class="k">fn</i> blocking&lt;<i class="t">T</i>: <i class="t">Send</i> + <i class="l">&#x27;static</i>&gt;(
+    db: <i class="t">Arc</i>&lt;<i class="t">JiraDatabase</i>&gt;,
+    work: <i class="k">impl</i> <i class="t">FnOnce</i>(&amp;<i class="t">JiraDatabase</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">T</i>, <i class="t">JiraError</i>&gt; + <i class="t">Send</i> + <i class="l">&#x27;static</i>,
+) -&gt; <i class="t">Result</i>&lt;<i class="t">T</i>, <i class="t">JiraError</i>&gt; {
+    tokio::task::<i class="f">spawn_blocking</i>(<i class="k">move</i> || <i class="f">work</i>(&amp;db))
+        .<i class="k">await</i>
+        .<i class="f">map_err</i>(|error| <i class="t">JiraError</i>::<i class="t">Storage</i>(error.<i class="f">into</i>()))?
+}
+
+<i class="k">async</i> <i class="k">fn</i> <i class="f">list_epics</i>(<i class="t">State</i>(db): <i class="t">Db</i>, <i class="t">Query</i>(filter): <i class="t">Query</i>&lt;<i class="t">Filter</i>&gt;) -&gt; <i class="t">Reply</i>&lt;<i class="t">Vec</i>&lt;<i class="t">WithId</i>&lt;<i class="t">Epic</i>&gt;&gt;&gt; {
+    <i class="f">blocking</i>(db, <i class="k">move</i> |db| db.<i class="f">epics</i>(&amp;filter)).<i class="k">await</i>.<i class="f">map</i>(<i class="t">Json</i>)
+}
+
+<i class="k">async</i> <i class="k">fn</i> <i class="f">add_epic</i>(<i class="t">State</i>(db): <i class="t">Db</i>, <i class="t">Json</i>(new): <i class="t">Json</i>&lt;<i class="t">NewItem</i>&gt;) -&gt; <i class="t">Created</i>&lt;<i class="t">WithId</i>&lt;<i class="t">Epic</i>&gt;&gt; {
+    <i class="k">let</i> epic = <i class="f">blocking</i>(db, |db| db.<i class="f">add_epic</i>(new)).<i class="k">await</i>?;
+    <i class="t">Ok</i>((<i class="t">StatusCode</i>::<i class="t">CREATED</i>, <i class="t">Json</i>(epic)))
+}
+
+<i class="k">async</i> <i class="k">fn</i> <i class="f">show_epic</i>(<i class="t">State</i>(db): <i class="t">Db</i>, <i class="t">Path</i>(id): <i class="t">Path</i>&lt;u32&gt;) -&gt; <i class="t">Reply</i>&lt;<i class="t">WithId</i>&lt;<i class="t">Epic</i>&gt;&gt; {
+    <i class="f">blocking</i>(db, <i class="k">move</i> |db| db.<i class="f">epic</i>(id)).<i class="k">await</i>.<i class="f">map</i>(<i class="t">Json</i>)
+}
+
+<i class="k">async</i> <i class="k">fn</i> <i class="f">edit_epic</i>(
+    <i class="t">State</i>(db): <i class="t">Db</i>,
+    <i class="t">Path</i>(id): <i class="t">Path</i>&lt;u32&gt;,
+    <i class="t">Json</i>(changes): <i class="t">Json</i>&lt;<i class="t">Changes</i>&gt;,
+) -&gt; <i class="t">Reply</i>&lt;<i class="t">WithId</i>&lt;<i class="t">Epic</i>&gt;&gt; {
+    <i class="f">blocking</i>(db, <i class="k">move</i> |db| db.<i class="f">edit_epic</i>(id, changes)).<i class="k">await</i>.<i class="f">map</i>(<i class="t">Json</i>)
+}
+
+<i class="k">async</i> <i class="k">fn</i> <i class="f">remove_epic</i>(<i class="t">State</i>(db): <i class="t">Db</i>, <i class="t">Path</i>(id): <i class="t">Path</i>&lt;u32&gt;) -&gt; <i class="t">Result</i>&lt;<i class="t">StatusCode</i>, <i class="t">JiraError</i>&gt; {
+    <i class="f">blocking</i>(db, <i class="k">move</i> |db| db.<i class="f">delete_epic</i>(id)).<i class="k">await</i>?;
+    <i class="t">Ok</i>(<i class="t">StatusCode</i>::<i class="t">NO_CONTENT</i>)
+}
+
+<i class="k">async</i> <i class="k">fn</i> <i class="f">list_stories</i>(
+    <i class="t">State</i>(db): <i class="t">Db</i>,
+    <i class="t">Path</i>(epic_id): <i class="t">Path</i>&lt;u32&gt;,
+    <i class="t">Query</i>(filter): <i class="t">Query</i>&lt;<i class="t">Filter</i>&gt;,
+) -&gt; <i class="t">Reply</i>&lt;<i class="t">Vec</i>&lt;<i class="t">WithId</i>&lt;<i class="t">Story</i>&gt;&gt;&gt; {
+    <i class="f">blocking</i>(db, <i class="k">move</i> |db| db.<i class="f">stories</i>(epic_id, &amp;filter)).<i class="k">await</i>.<i class="f">map</i>(<i class="t">Json</i>)
+}
+
+<i class="k">async</i> <i class="k">fn</i> <i class="f">add_story</i>(
+    <i class="t">State</i>(db): <i class="t">Db</i>,
+    <i class="t">Path</i>(epic_id): <i class="t">Path</i>&lt;u32&gt;,
+    <i class="t">Json</i>(new): <i class="t">Json</i>&lt;<i class="t">NewItem</i>&gt;,
+) -&gt; <i class="t">Created</i>&lt;<i class="t">WithId</i>&lt;<i class="t">Story</i>&gt;&gt; {
+    <i class="k">let</i> story = <i class="f">blocking</i>(db, <i class="k">move</i> |db| db.<i class="f">add_story</i>(epic_id, new)).<i class="k">await</i>?;
+    <i class="t">Ok</i>((<i class="t">StatusCode</i>::<i class="t">CREATED</i>, <i class="t">Json</i>(story)))
+}
+
+<i class="k">async</i> <i class="k">fn</i> <i class="f">show_story</i>(<i class="t">State</i>(db): <i class="t">Db</i>, <i class="t">Path</i>(id): <i class="t">Path</i>&lt;u32&gt;) -&gt; <i class="t">Reply</i>&lt;<i class="t">WithId</i>&lt;<i class="t">Story</i>&gt;&gt; {
+    <i class="f">blocking</i>(db, <i class="k">move</i> |db| db.<i class="f">story</i>(id)).<i class="k">await</i>.<i class="f">map</i>(<i class="t">Json</i>)
+}
+
+<i class="k">async</i> <i class="k">fn</i> <i class="f">edit_story</i>(
+    <i class="t">State</i>(db): <i class="t">Db</i>,
+    <i class="t">Path</i>(id): <i class="t">Path</i>&lt;u32&gt;,
+    <i class="t">Json</i>(changes): <i class="t">Json</i>&lt;<i class="t">Changes</i>&gt;,
+) -&gt; <i class="t">Reply</i>&lt;<i class="t">WithId</i>&lt;<i class="t">Story</i>&gt;&gt; {
+    <i class="f">blocking</i>(db, <i class="k">move</i> |db| db.<i class="f">edit_story</i>(id, changes)).<i class="k">await</i>.<i class="f">map</i>(<i class="t">Json</i>)
+}
+
+<i class="k">async</i> <i class="k">fn</i> <i class="f">remove_story</i>(<i class="t">State</i>(db): <i class="t">Db</i>, <i class="t">Path</i>(id): <i class="t">Path</i>&lt;u32&gt;) -&gt; <i class="t">Result</i>&lt;<i class="t">StatusCode</i>, <i class="t">JiraError</i>&gt; {
+    <i class="f">blocking</i>(db, <i class="k">move</i> |db| db.<i class="f">remove_story</i>(id)).<i class="k">await</i>?;
+    <i class="t">Ok</i>(<i class="t">StatusCode</i>::<i class="t">NO_CONTENT</i>)
+}
+</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test</code></figcaption><pre tabindex="0">test result: ok. 54 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<p>Each handler takes a request apart, makes one call to the core and wraps the answer. The core needed no change.</p>
+<aside class="theory"><p class="lab">Theory</p><p class="ttl">Why <code>spawn_blocking</code>?</p><p>Tokio runs many requests on a few threads. It switches between them at each <code>.await</code>. Reading a file or waiting for a lock with the standard library has no <code>.await</code>, so it would freeze every other request on that thread. <code>spawn_blocking</code> moves the work to a separate pool of threads where waiting does no harm. Tutorial 2 didn't need it, because sqlx is async all the way down.</p></aside>
+<ul><li><strong><code>IntoResponse for JiraError</code></strong> is the only place that knows about status codes. That is what the typed errors from part 3 were for.</li><li><strong>500 answers stay vague.</strong> The real cause goes to the server's log, because a file path is of no use to a caller and may help an attacker.</li><li>Axum itself answers with plain text if the JSON can't be parsed at all. Only errors from the core use the <code>{&quot;error&quot;: ...}</code> shape.</li></ul>
+<h2 id="9-join-them-in-one-program">9. Join them in one program</h2>
+<h3 id="red-the-menu-must-notice-when-input-ends">Red: the menu must notice when input ends</h3>
+<p>Version 1 has a bug that only shows once other programs start yours. Run it as <code>jira &lt; /dev/null</code> and it redraws the page forever. <code>read_line</code> reports the end of the input by returning <code>Ok(0)</code>, and version 1 treats that like an empty line. The tests below run the real program without a keyboard, so fix this first.</p>
+<figure class="code"><figcaption><b>src/io_utils.rs</b><span>add at the end of the file</span></figcaption><pre tabindex="0"><code><i class="a">#[cfg(test)]</i>
+<i class="k">mod</i> tests {
+    <i class="k">use</i> <i class="k">super</i>::*;
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">the_end_of_input_should_differ_from_an_empty_line</i>() {
+        <i class="k">let</i> <i class="k">mut</i> input = <i class="s">&quot;q\n\n&quot;</i>.<i class="f">as_bytes</i>();
+        <i class="m">assert_eq!</i>(<i class="f">read_line</i>(&amp;<i class="k">mut</i> input), <i class="t">Some</i>(<i class="s">&quot;q\n&quot;</i>.<i class="f">to_owned</i>()));
+        <i class="m">assert_eq!</i>(<i class="f">read_line</i>(&amp;<i class="k">mut</i> input), <i class="t">Some</i>(<i class="s">&quot;\n&quot;</i>.<i class="f">to_owned</i>()));
+        <i class="m">assert_eq!</i>(<i class="f">read_line</i>(&amp;<i class="k">mut</i> input), <i class="t">None</i>);
+    }
+}</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test --lib io_utils</code></figcaption><pre tabindex="0">error[E0425]: cannot find function `read_line` in this scope
+error: could not compile `my-jira` (lib test) due to 3 previous errors; 1 warning emitted</pre></figure>
+<h3 id="green-6">Green</h3>
+<figure class="code"><figcaption><b>src/io_utils.rs</b><span>replace <code>pub fn get_user_input() -&gt; String</code></span></figcaption><pre tabindex="0"><code><i class="c">/// `None` means that the input has ended.</i>
+<i class="k">fn</i> <i class="f">read_line</i>(input: &amp;<i class="k">mut</i> <i class="k">impl</i> <i class="t">BufRead</i>) -&gt; <i class="t">Option</i>&lt;<i class="t">String</i>&gt; {
+    <i class="k">let</i> <i class="k">mut</i> line = <i class="t">String</i>::<i class="f">new</i>();
+    <i class="k">match</i> input.<i class="f">read_line</i>(&amp;<i class="k">mut</i> line) {
+        <i class="t">Ok</i>(<i class="n">0</i>) | <i class="t">Err</i>(_) =&gt; <i class="t">None</i>,
+        <i class="t">Ok</i>(_) =&gt; <i class="t">Some</i>(line),
+    }
+}
+
+<i class="k">pub</i> <i class="k">fn</i> <i class="f">next_command</i>() -&gt; <i class="t">Option</i>&lt;<i class="t">String</i>&gt; {
+    <i class="f">read_line</i>(&amp;<i class="k">mut</i> io::<i class="f">stdin</i>().<i class="f">lock</i>())
+}
+
+<i class="k">pub</i> <i class="k">fn</i> <i class="f">get_user_input</i>() -&gt; <i class="t">String</i> {
+    <i class="f">next_command</i>().<i class="f">unwrap_or_default</i>()
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/io_utils.rs</b><span>replace the line <code>use std::io;</code></span></figcaption><pre tabindex="0"><code><i class="k">use</i> std::io::{<i class="k">self</i>, <i class="t">BufRead</i>};</code></pre></figure>
+<figure class="code"><figcaption><b>src/menu.rs</b><span>replace the line <code>        let input = get_user_input();</code></span></figcaption><pre tabindex="0"><code>        <i class="k">let</i> <i class="t">Some</i>(input) = <i class="f">next_command</i>() <i class="k">else</i> { <i class="k">return</i> };</code></pre></figure>
+<figure class="code"><figcaption><b>src/menu.rs</b><span>replace the line <code>    io_utils::{get_user_input, wait_for_key_press},</code></span></figcaption><pre tabindex="0"><code>    io_utils::{next_command, wait_for_key_press},</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test --lib</code></figcaption><pre tabindex="0">test result: ok. 55 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<p><code>&amp;[u8]</code> implements <code>BufRead</code>, so a byte string can play the part of the keyboard. <code>Option</code> forces the caller to decide what the end of input means, which a plain <code>String</code> never did.</p>
+<h3 id="red-test-the-real-program">Red: test the real program</h3>
+<p>Files in <code>tests/</code> are <strong>integration tests</strong>. Each is a separate crate that sees only the public parts of your library. Cargo also builds the program and gives you its path in <code>CARGO_BIN_EXE_jira</code>.</p>
+<figure class="code"><figcaption><b>tests/together.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> std::{path::<i class="t">Path</i>, process::<i class="t">Command</i>, sync::<i class="t">Arc</i>};
+
+<i class="k">use</i> axum::{body::<i class="t">Body</i>, http::<i class="t">Request</i>};
+<i class="k">use</i> http_body_util::<i class="t">BodyExt</i>;
+<i class="k">use</i> my_jira::{api, db::<i class="t">JiraDatabase</i>};
+<i class="k">use</i> serde_json::{json, <i class="t">Value</i>};
+<i class="k">use</i> tower::<i class="t">ServiceExt</i>;
+
+<i class="c">/// Runs the real program. Returns whether it succeeded, and what it printed.</i>
+<i class="k">fn</i> <i class="f">jira</i>(file: &amp;<i class="t">Path</i>, args: &amp;[&amp;str]) -&gt; (bool, <i class="t">String</i>, <i class="t">String</i>) {
+    <i class="k">let</i> output = <i class="t">Command</i>::<i class="f">new</i>(<i class="m">env!</i>(<i class="s">&quot;CARGO_BIN_EXE_jira&quot;</i>))
+        .<i class="f">arg</i>(<i class="s">&quot;--file&quot;</i>)
+        .<i class="f">arg</i>(file)
+        .<i class="f">args</i>(args)
+        .<i class="f">output</i>()
+        .<i class="f">unwrap</i>();
+    <i class="k">let</i> text = |bytes| <i class="t">String</i>::<i class="f">from_utf8</i>(bytes).<i class="f">unwrap</i>();
+    (output.status.<i class="f">success</i>(), <i class="f">text</i>(output.stdout), <i class="f">text</i>(output.stderr))
+}
+
+<i class="k">fn</i> <i class="f">empty_db</i>() -&gt; (tempfile::<i class="t">TempDir</i>, std::path::<i class="t">PathBuf</i>) {
+    <i class="k">let</i> dir = tempfile::<i class="f">tempdir</i>().<i class="f">unwrap</i>();
+    <i class="k">let</i> file = dir.<i class="f">path</i>().<i class="f">join</i>(<i class="s">&quot;db.json&quot;</i>);
+    std::fs::<i class="f">write</i>(&amp;file, <i class="s">r#&quot;{ &quot;last_item_id&quot;: 0, &quot;epics&quot;: {}, &quot;stories&quot;: {} }&quot;#</i>).<i class="f">unwrap</i>();
+    (dir, file)
+}
+
+<i class="a">#[tokio::test]</i>
+<i class="k">async</i> <i class="k">fn</i> <i class="f">the_cli_and_the_api_should_share_their_data</i>() {
+    <i class="k">let</i> (_dir, file) = <i class="f">empty_db</i>();
+    <i class="k">let</i> app = api::<i class="f">router</i>(<i class="t">Arc</i>::<i class="f">new</i>(<i class="t">JiraDatabase</i>::<i class="f">new</i>(file.<i class="f">to_str</i>().<i class="f">unwrap</i>().<i class="f">to_owned</i>())));
+
+    <i class="c">// Written by the CLI, read by the API ...</i>
+    <i class="m">assert!</i>(<i class="f">jira</i>(&amp;file, &amp;[<i class="s">&quot;epic&quot;</i>, <i class="s">&quot;add&quot;</i>, <i class="s">&quot;Launch the site&quot;</i>, <i class="s">&quot;-p&quot;</i>, <i class="s">&quot;high&quot;</i>]).<i class="n">0</i>);
+    <i class="k">let</i> request = <i class="t">Request</i>::<i class="f">get</i>(<i class="s">&quot;/epics&quot;</i>).<i class="f">body</i>(<i class="t">Body</i>::<i class="f">empty</i>()).<i class="f">unwrap</i>();
+    <i class="k">let</i> response = app.<i class="f">clone</i>().<i class="f">oneshot</i>(request).<i class="k">await</i>.<i class="f">unwrap</i>();
+    <i class="k">let</i> bytes = response.<i class="f">into_body</i>().<i class="f">collect</i>().<i class="k">await</i>.<i class="f">unwrap</i>().<i class="f">to_bytes</i>();
+    <i class="k">let</i> epics: <i class="t">Value</i> = serde_json::<i class="f">from_slice</i>(&amp;bytes).<i class="f">unwrap</i>();
+    <i class="m">assert_eq!</i>(epics[<i class="n">0</i>][<i class="s">&quot;name&quot;</i>], <i class="s">&quot;Launch the site&quot;</i>);
+
+    <i class="c">// ... changed by the API, read by the CLI.</i>
+    <i class="k">let</i> request = <i class="t">Request</i>::<i class="f">patch</i>(<i class="s">&quot;/epics/1&quot;</i>)
+        .<i class="f">header</i>(<i class="s">&quot;content-type&quot;</i>, <i class="s">&quot;application/json&quot;</i>)
+        .<i class="f">body</i>(<i class="t">Body</i>::<i class="f">from</i>(<i class="m">json!</i>({ <i class="s">&quot;status&quot;</i>: <i class="s">&quot;Closed&quot;</i> }).<i class="f">to_string</i>()))
+        .<i class="f">unwrap</i>();
+    app.<i class="f">oneshot</i>(request).<i class="k">await</i>.<i class="f">unwrap</i>();
+    <i class="k">let</i> (_, stdout, _) = <i class="f">jira</i>(&amp;file, &amp;[<i class="s">&quot;--json&quot;</i>, <i class="s">&quot;epic&quot;</i>, <i class="s">&quot;show&quot;</i>, <i class="s">&quot;1&quot;</i>]);
+    <i class="k">let</i> epic: <i class="t">Value</i> = serde_json::<i class="f">from_str</i>(&amp;stdout).<i class="f">unwrap</i>();
+    <i class="m">assert_eq!</i>(epic[<i class="s">&quot;status&quot;</i>], <i class="s">&quot;Closed&quot;</i>);
+}
+
+<i class="a">#[test]</i>
+<i class="k">fn</i> <i class="f">failures_should_go_to_stderr_with_a_failing_exit_code</i>() {
+    <i class="k">let</i> (_dir, file) = <i class="f">empty_db</i>();
+    <i class="k">let</i> (success, stdout, stderr) = <i class="f">jira</i>(&amp;file, &amp;[<i class="s">&quot;epic&quot;</i>, <i class="s">&quot;show&quot;</i>, <i class="s">&quot;7&quot;</i>]);
+    <i class="m">assert!</i>(!success);
+    <i class="m">assert_eq!</i>(stdout, <i class="s">&quot;&quot;</i>);
+    <i class="m">assert_eq!</i>(stderr, <i class="s">&quot;Error: epic 7 does not exist\n&quot;</i>);
+}
+
+<i class="a">#[test]</i>
+<i class="k">fn</i> <i class="f">piped_output_should_have_no_colour_codes</i>() {
+    <i class="k">let</i> (_dir, file) = <i class="f">empty_db</i>();
+    <i class="k">let</i> (_, stdout, _) = <i class="f">jira</i>(&amp;file, &amp;[<i class="s">&quot;epic&quot;</i>, <i class="s">&quot;add&quot;</i>, <i class="s">&quot;Launch&quot;</i>]);
+    <i class="m">assert!</i>(stdout.<i class="f">contains</i>(<i class="s">&quot;OPEN&quot;</i>) &amp;&amp; !stdout.<i class="f">contains</i>(&#x27;\x1b&#x27;), <i class="s">&quot;{stdout:?}&quot;</i>);
+}</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test --test together</code></figcaption><pre tabindex="0">test failures_should_go_to_stderr_with_a_failing_exit_code ... FAILED
+test piped_output_should_have_no_colour_codes ... FAILED
+test the_cli_and_the_api_should_share_their_data ... FAILED
+  assertion failed: !success
+  &quot;\u{1b}[H\u{1b}[2J\u{1b}[3J----------------------------- EPICS -----------------------------\n     id     |               name               |      status      \n\n\n[q] quit | [c] create epic | [:id:] navigate to epic\n&quot;
+  assertion `left == right` failed
+    left: Null
+    right: &quot;Launch the site&quot;
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<p>The program still ignores its arguments and opens the menu.</p>
+<h3 id="green-7">Green</h3>
+<figure class="code"><figcaption><b>src/main.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> anyhow::<i class="t">Result</i>;
+<i class="k">use</i> clap::<i class="t">Parser</i>;
+<i class="k">use</i> my_jira::{
+    api,
+    cli::{<i class="k">self</i>, <i class="t">Cli</i>, <i class="t">Command</i>, <i class="t">Printer</i>},
+    db::<i class="t">JiraDatabase</i>,
+    menu,
+};
+
+<i class="k">fn</i> <i class="f">main</i>() -&gt; <i class="t">Result</i>&lt;()&gt; {
+    <i class="k">let</i> cli = <i class="t">Cli</i>::<i class="f">parse</i>();
+    <i class="k">let</i> db = <i class="t">JiraDatabase</i>::<i class="f">new</i>(cli.file);
+    <i class="c">// Removes colour codes when the output isn&#x27;t a terminal.</i>
+    <i class="k">let</i> <i class="k">mut</i> printer = <i class="t">Printer</i> { out: anstream::<i class="f">stdout</i>().<i class="f">lock</i>(), json: cli.json };
+
+    <i class="k">match</i> cli.command {
+        <i class="t">None</i> =&gt; {
+            <i class="f">drop</i>(printer);
+            menu::<i class="f">run</i>(db);
+            <i class="t">Ok</i>(())
+        }
+        <i class="t">Some</i>(<i class="t">Command</i>::<i class="t">Epic</i> { command }) =&gt; cli::<i class="f">run_epic</i>(command, &amp;db, &amp;<i class="k">mut</i> printer),
+        <i class="t">Some</i>(<i class="t">Command</i>::<i class="t">Story</i> { command }) =&gt; cli::<i class="f">run_story</i>(command, &amp;db, &amp;<i class="k">mut</i> printer),
+        <i class="t">Some</i>(<i class="t">Command</i>::<i class="t">Serve</i> { addr }) =&gt; {
+            <i class="f">drop</i>(printer);
+            tokio::runtime::<i class="t">Runtime</i>::<i class="f">new</i>()?.<i class="f">block_on</i>(api::<i class="f">serve</i>(db, addr))
+        }
+    }
+}</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test</code></figcaption><pre tabindex="0">test result: ok. 55 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<ul><li><strong><code>main</code> returns a <code>Result</code>.</strong> On an error, Rust prints it to stderr and exits with code 1. Scripts rely on that: <code>jira epic show 7 || echo missing</code>.</li><li><strong>No <code>#[tokio::main]</code>.</strong> Only <code>serve</code> needs an async runtime, so only <code>serve</code> starts one.</li><li><strong><code>drop(printer)</code></strong> gives back the lock on standard output, which the printer holds for speed. The menu and the server print for themselves.</li></ul>
+<h2 id="10-try-it">10. Try it</h2>
+<figure class="code"><figcaption><span>Terminal</span></figcaption><pre tabindex="0"><code>cargo install --path .      <i class="c"># or use: cargo run -- epic list</i>
+
+jira epic add <i class="s">&quot;Launch the site&quot;</i> --priority high -d <i class="s">&quot;Before summer&quot;</i>
+jira story add <i class="n">1</i> <i class="s">&quot;Write the copy&quot;</i>
+jira epic list --status open
+jira epic show <i class="n">1</i>
+jira --json epic list | jq &#x27;.[].name&#x27;
+jira                        <i class="c"># the menu, with the same data</i></code></pre></figure>
+<p>Then start the API and use both together:</p>
+<figure class="code"><figcaption><span>Terminal</span></figcaption><pre tabindex="0"><code>jira serve
+
+<i class="c"># in a second terminal, in the same folder</i>
+curl localhost:<i class="n">3000</i>/epics
+curl -X POST localhost:<i class="n">3000</i>/epics/<i class="n">1</i>/stories \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d &#x27;{<i class="s">&quot;name&quot;</i>:<i class="s">&quot;Choose a font&quot;</i>,<i class="s">&quot;priority&quot;</i>:<i class="s">&quot;Low&quot;</i>}&#x27;
+jira story list <i class="n">1</i>
+curl -X PATCH localhost:<i class="n">3000</i>/stories/<i class="n">2</i> \
+  -H &#x27;Content-Type: application/json&#x27; -d &#x27;{<i class="s">&quot;status&quot;</i>:<i class="s">&quot;InProgress&quot;</i>}&#x27;</code></pre></figure>
+<p>The command line says <code>in-progress</code> and the API says <code>InProgress</code>. Each follows its own convention, and the API matches what <code>db.json</code> has always contained.</p>
+<aside class="warn"><p class="lab">Watch out</p><p class="ttl">The API has no login</p><p>Anyone who can reach the port can read and delete everything. That is why it listens on <code>127.0.0.1</code>, which only your own computer can reach. Don't pass <code>--addr 0.0.0.0:3000</code> on a shared network until you have added authentication. Tutorial 3 shows how to handle passwords and sessions.</p></aside>
+<h2 id="11-what-you-learned">11. What you learned</h2>
+<ul><li><strong>Tests make change cheap.</strong> You restructured a finished program, and its 29 original tests kept passing.</li><li><strong>A second front end tests your design.</strong> The API found three things the CLI had hidden: a race, torn reads, and errors without types.</li><li><strong>Define each request once.</strong> <code>NewItem</code>, <code>Changes</code> and <code>Filter</code> serve clap and serde together.</li><li><strong>Share data through one guarded path.</strong> Every change goes through <code>update</code>, which locks, reads, changes and writes.</li></ul>
+<aside class="try"><p class="lab">Try it</p><p class="ttl">Three next steps</p><ol><li>Add a due date. Start with the test that old files still load.</li><li>Add <code>--server http://...</code>, so the commands talk to a remote API. A <code>Tracker</code> trait with a local and an HTTP version is a good seam.</li><li>Show the priority in the menus and let people choose it there.</li></ol></aside>
+</main></div>
+</body></html>
