@@ -1,0 +1,1561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build a Jira clone for the terminal, test first</title>
+<style>
+:root{--bg:#f6f8f7;--panel:#fff;--ink:#18211f;--soft:#54625e;--line:#d5dcd9;--accent:#1f5f8b;--code:#eef2f1;--red:#b3261e;--redbg:#fdf0ee;--green:#1c7043;--greenbg:#edf7f1;--amber:#8a5a00;--k:#8c2f6b;--s:#2c6e36;--t:#1f5f8b;--n:#9a4a00;--c:#66746f;--m:#6a45b0;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#121817;--panel:#19211f;--ink:#e4ebe8;--soft:#9fb0aa;--line:#2f3b38;--accent:#7cb9e3;--code:#1b2422;--red:#ff9a8f;--redbg:#2b1a18;--green:#7fd3a2;--greenbg:#15271d;--amber:#e7b659;--k:#ec94c8;--s:#97d39a;--t:#8cc5ec;--n:#f0ae72;--c:#8b9c96;--m:#bfa2f5;color-scheme:dark}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:1.5rem}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif}
+a{color:var(--accent)}
+a:focus-visible,pre:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.top{border-bottom:1px solid var(--line);padding:.8rem 1.5rem;display:flex;gap:1.4rem;flex-wrap:wrap;font-size:.92rem}
+.top a{text-decoration:none}.top a[aria-current]{color:var(--ink);font-weight:600}
+.wrap{display:grid;grid-template-columns:17rem minmax(0,50rem);gap:3.5rem;max-width:76rem;margin:0 auto;padding:0 1.5rem 6rem}
+nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:2.2rem 0;font-size:.88rem;line-height:1.4}
+nav.toc ul{list-style:none;margin:0;padding:0}nav.toc a{display:block;padding:.22rem 0;text-decoration:none;color:var(--soft)}
+nav.toc a:hover{color:var(--accent)}nav.toc .l2{margin-top:.7rem}nav.toc .l2 a{color:var(--ink);font-weight:600}nav.toc .l3{padding-left:.8rem}
+nav.toc summary{display:none}
+h1{font-size:clamp(2rem,4.5vw,2.9rem);line-height:1.12;letter-spacing:-.02em;margin:2.4rem 0 1rem;text-wrap:balance}
+.lede{font-size:1.18rem;color:var(--soft);margin:0 0 1.2rem}.folders{font-size:.95rem;border-block:1px solid var(--line);padding:.8rem 0;margin:0 0 2rem}
+h2{font-size:1.75rem;line-height:1.2;letter-spacing:-.01em;margin:4rem 0 1rem;padding-top:1.4rem;border-top:2px solid var(--ink);text-wrap:balance}
+h3{font-size:1.25rem;margin:2.4rem 0 .6rem;line-height:1.3}h4{margin:1.6rem 0 .4rem}
+p,ul,ol{margin:0 0 1rem}li{margin:.25rem 0}
+code,pre{font-family:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace}
+:not(pre)>code{font-size:.86em;background:var(--code);border-radius:3px;padding:.1em .3em;overflow-wrap:anywhere}
+h1 code,h2 code,h3 code{background:none!important;padding:0!important}
+figure{margin:1.2rem 0;border:1px solid var(--line);border-radius:6px;background:var(--panel);overflow:hidden}
+figcaption{display:flex;flex-wrap:wrap;gap:.2rem .9rem;align-items:baseline;padding:.45rem .9rem;border-bottom:1px solid var(--line);font-size:.84rem;color:var(--soft)}
+figcaption b{color:var(--ink);font-family:ui-monospace,"SF Mono",Menlo,monospace;font-weight:600}
+pre{margin:0;padding:.9rem;overflow-x:auto;font-size:.82rem;line-height:1.55;tab-size:4}
+pre i{font-style:normal}.k{color:var(--k)}.s{color:var(--s)}.t{color:var(--t)}.n{color:var(--n)}.c{color:var(--c);font-style:italic!important}.m{color:var(--m)}.a{color:var(--n)}.l{color:var(--n)}
+.run.red{background:var(--redbg);border-color:var(--red)}.run.green{background:var(--greenbg);border-color:var(--green)}
+.run figcaption{border:0;padding-bottom:0}.run.red b{color:var(--red)}.run.green b{color:var(--green)}.run code{background:none!important}
+.run pre{white-space:pre-wrap;overflow-wrap:anywhere}
+aside{margin:1.5rem 0;padding:1rem 1.2rem .3rem;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+aside .lab{margin:0;font-size:.82rem;font-weight:600;color:var(--accent)}aside .ttl{font-weight:600;margin:0 0 .5rem}
+aside.warn .lab{color:var(--red)}aside.differs .lab{color:var(--amber)}aside.try .lab{color:var(--green)}
+aside figure{margin:.8rem 0}
+.tw{overflow-x:auto;margin:0 0 1.2rem}table{border-collapse:collapse;width:100%;font-size:.93rem}th,td{text-align:left;vertical-align:top;padding:.5rem .8rem .5rem 0;border-bottom:1px solid var(--line)}
+.dia{padding:1rem;background:var(--panel)}.dia svg{width:100%;height:auto;display:block}.dia text{font:13px ui-monospace,Menlo,monospace;fill:var(--ink)}.dia .sm{font-size:11.5px;fill:var(--soft)}.dia rect{fill:var(--code);stroke:var(--soft)}.dia .hot rect,.dia rect.hot{stroke:var(--accent);stroke-width:2}.dia path{stroke:var(--soft);fill:none;stroke-width:1.5}.dia marker path{fill:var(--soft);stroke:none}
+@media(max-width:60rem){.wrap{display:block}nav.toc{position:static;max-height:none;padding:1rem 0 0}nav.toc summary{display:list-item;font-weight:600;cursor:pointer}}
+@media print{nav.toc,.top{display:none}.wrap{display:block}pre{white-space:pre-wrap}}
+</style>
+</head>
+<body>
+<div class="top"><a href="index.html">All tutorials</a><a href="1-jira-cli.html" aria-current="page">1. Jira CLI</a><a href="2-stackoverflow-axum.html">2. Axum API</a><a href="3-auth-microservices.html">3. gRPC microservices</a></div>
+<div class="wrap">
+<nav class="toc" aria-label="Contents"><details open><summary>Contents</summary><ul><li class="l2"><a href="#what-you-will-build">What you will build</a></li><li class="l3"><a href="#how-each-cycle-works">How each cycle works</a></li><li class="l2"><a href="#1-set-up-the-project">1. Set up the project</a></li><li class="l2"><a href="#2-model-the-data">2. Model the data</a></li><li class="l3"><a href="#red-describe-the-file-you-want">Red: describe the file you want</a></li><li class="l3"><a href="#green-write-the-types">Green: write the types</a></li><li class="l3"><a href="#red-then-green-display-a-status">Red, then green: display a status</a></li><li class="l2"><a href="#3-read-and-write-the-file">3. Read and write the file</a></li><li class="l3"><a href="#red-define-the-trait-leave-the-body-for-later">Red: define the trait, leave the body for later</a></li><li class="l2"><a href="#4-create-epics-and-stories">4. Create epics and stories</a></li><li class="l3"><a href="#red-a-mock-database-and-the-first-rules">Red: a mock database and the first rules</a></li><li class="l2"><a href="#5-update-and-delete">5. Update and delete</a></li><li class="l2"><a href="#6-fit-text-into-columns">6. Fit text into columns</a></li><li class="l2"><a href="#7-draw-pages-and-interpret-input">7. Draw pages and interpret input</a></li><li class="l3"><a href="#red-one-trait-three-pages">Red: one trait, three pages</a></li><li class="l3"><a href="#green-the-home-page">Green: the home page</a></li><li class="l3"><a href="#green-the-detail-pages">Green: the detail pages</a></li><li class="l2"><a href="#8-ask-the-user-questions">8. Ask the user questions</a></li><li class="l3"><a href="#red-test-the-decisions">Red: test the decisions</a></li><li class="l3"><a href="#green-decisions-then-the-thin-shell">Green: decisions, then the thin shell</a></li><li class="l2"><a href="#9-navigate-between-pages">9. Navigate between pages</a></li><li class="l2"><a href="#10-run-it-then-hunt-a-bug">10. Run it, then hunt a bug</a></li><li class="l3"><a href="#the-program-loop">The program loop</a></li><li class="l3"><a href="#bug-hunt-the-wrong-epic-s-story">Bug hunt: the wrong epic's story</a></li><li class="l2"><a href="#11-put-redis-in-front-of-the-database">11. Put Redis in front of the database</a></li><li class="l3"><a href="#the-cache-aside-pattern">The cache-aside pattern</a></li><li class="l3"><a href="#red-test-the-rules-without-redis">Red: test the rules without Redis</a></li><li class="l3"><a href="#the-real-redis-client">The real Redis client</a></li><li class="l3"><a href="#switch-it-on">Switch it on</a></li><li class="l2"><a href="#where-to-go-next">Where to go next</a></li></ul></details></nav>
+<main><h1>Build a Jira clone for the terminal, test first</h1><p class="lede">You start from an empty <code>cargo new</code> and finish with a working epic and story tracker, saved to disk. Every behaviour begins as a failing test. A final part puts Redis in front of the database.</p><p class="folders">Finished code: <code>jira-cli/</code> (parts 1 to 10) and <code>jira-cli-redis/</code> (with part 11), next to this file.</p>
+<h2 id="what-you-will-build">What you will build</h2>
+<p>The program shows pages of text and reacts to single-letter commands. An <strong>epic</strong> is a large piece of work, and a <strong>story</strong> is a small one that belongs to an epic.</p>
+<figure class="code"><figcaption><span>The home page</span></figcaption><pre tabindex="0"><code>----------------------------- EPICS -----------------------------
+     id     |               name               |      status      
+1           | Epic - Project 1                 | IN PROGRESS      
+
+
+[q] quit | [c] create epic | [:id:] navigate to epic</code></pre></figure>
+<p>Four layers do the work. Each layer only knows about the one below it, which is what makes each of them testable alone.</p>
+<div class="tw"><table><thead><tr><th>Layer</th><th>File</th><th>Job</th></tr></thead><tbody><tr><td>Loop</td><td><code>main.rs</code></td><td>Draw the page, read a line, hand it over, repeat</td></tr><tr><td>Navigator</td><td><code>navigator.rs</code></td><td>Keep a stack of pages and carry out actions</td></tr><tr><td>UI</td><td><code>ui/</code></td><td>Draw pages, and turn text into an <code>Action</code></td></tr><tr><td>Storage</td><td><code>db.rs</code>, <code>models.rs</code></td><td>Create, read, update and delete, then save as JSON</td></tr></tbody></table></div>
+<h3 id="how-each-cycle-works">How each cycle works</h3>
+<p>Test-driven development (TDD) repeats three moves:</p>
+<ol><li><strong>Red.</strong> Write a test for behaviour that doesn't exist, run it, and see it fail. In Rust, "does not compile" is a perfectly good red.</li><li><strong>Green.</strong> Write the least code that passes.</li><li><strong>Refactor.</strong> Tidy up while the tests protect you.</li></ol>
+<p>Watching the test fail matters. A test you have never seen fail might be unable to fail.</p>
+<aside class="theory"><p class="lab">Theory</p><p class="ttl">Why <code>todo!()</code> suits TDD in Rust</p><p><code>todo!()</code> has the type <code>!</code> ("never"), which fits wherever any type is expected. You can write a function's signature, put <code>todo!()</code> in the body, and the whole program type-checks. That turns a compile error into a proper failing test, and you design the interface before the implementation.</p></aside>
+<p>The red and green panels on this page are real output, captured by running these exact code blocks in order. Cargo will also print "unused" and "never used" warnings along the way, because dependencies and functions arrive before <code>main</code> uses them. They go away as you connect the parts.</p>
+<h2 id="1-set-up-the-project">1. Set up the project</h2>
+<figure class="code"><figcaption><span>Terminal</span></figcaption><pre tabindex="0"><code>cargo new my-jira
+cd my-jira
+mkdir data</code></pre></figure>
+<figure class="code"><figcaption><b>Cargo.toml</b><span>write the whole file</span></figcaption><pre tabindex="0"><code>[package]
+name = <i class="s">&quot;my-jira&quot;</i>
+version = <i class="s">&quot;0.1.0&quot;</i>
+edition = <i class="s">&quot;2021&quot;</i>
+
+[dependencies]
+anyhow = <i class="s">&quot;1.0&quot;</i>
+serde = { version = <i class="s">&quot;1.0&quot;</i>, features = [<i class="s">&quot;derive&quot;</i>] }
+serde_json = <i class="s">&quot;1.0&quot;</i>
+ellipse = <i class="s">&quot;0.2.0&quot;</i>
+itertools = <i class="s">&quot;0.10.3&quot;</i>
+clearscreen = <i class="s">&quot;1.0.10&quot;</i>
+
+[dev-dependencies]
+tempfile = <i class="s">&quot;3.3.0&quot;</i></code></pre></figure>
+<ul><li><code>serde</code> and <code>serde_json</code> convert structs to JSON and back.</li><li><code>anyhow</code> gives one convenient error type for applications.</li><li><code>ellipse</code> shortens long text, <code>itertools</code> adds <code>.sorted()</code>, and <code>clearscreen</code> clears the terminal.</li><li><code>tempfile</code> is under <code>dev-dependencies</code>, so only tests can use it.</li></ul>
+<p>Give the database an empty starting state:</p>
+<figure class="code"><figcaption><b>data/db.json</b><span>write the whole file</span></figcaption><pre tabindex="0"><code>{ <i class="s">&quot;last_item_id&quot;</i>: <i class="n">0</i>, <i class="s">&quot;epics&quot;</i>: {}, <i class="s">&quot;stories&quot;</i>: {} }</code></pre></figure>
+<h2 id="2-model-the-data">2. Model the data</h2>
+<h3 id="red-describe-the-file-you-want">Red: describe the file you want</h3>
+<p>The JSON format is the contract, so test that first. Create <code>models.rs</code> with nothing in it but a test.</p>
+<figure class="code"><figcaption><b>src/main.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">mod</i> models;
+
+<i class="k">fn</i> <i class="f">main</i>() {}</code></pre></figure>
+<figure class="code"><figcaption><b>src/models.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="a">#[cfg(test)]</i>
+<i class="k">mod</i> tests {
+    <i class="k">use</i> <i class="k">super</i>::*;
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">db_state_should_match_the_json_format</i>() {
+        <i class="k">let</i> json = <i class="s">r#&quot;{
+            &quot;last_item_id&quot;: 2,
+            &quot;epics&quot;: {
+                &quot;1&quot;: { &quot;name&quot;: &quot;E&quot;, &quot;description&quot;: &quot;epic&quot;, &quot;status&quot;: &quot;InProgress&quot;, &quot;stories&quot;: [2] }
+            },
+            &quot;stories&quot;: {
+                &quot;2&quot;: { &quot;name&quot;: &quot;S&quot;, &quot;description&quot;: &quot;story&quot;, &quot;status&quot;: &quot;Closed&quot; }
+            }
+        }&quot;#</i>;
+
+        <i class="k">let</i> state: <i class="t">DBState</i> = serde_json::<i class="f">from_str</i>(json).<i class="f">unwrap</i>();
+
+        <i class="m">assert_eq!</i>(state.last_item_id, <i class="n">2</i>);
+        <i class="m">assert_eq!</i>(state.epics[&amp;<i class="n">1</i>].status, <i class="t">Status</i>::<i class="t">InProgress</i>);
+        <i class="m">assert_eq!</i>(state.epics[&amp;<i class="n">1</i>].stories, <i class="m">vec!</i>[<i class="n">2</i>]);
+        <i class="m">assert_eq!</i>(state.stories[&amp;<i class="n">2</i>].status, <i class="t">Status</i>::<i class="t">Closed</i>);
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">new_items_should_start_open</i>() {
+        <i class="k">let</i> epic = <i class="t">Epic</i>::<i class="f">new</i>(<i class="s">&quot;E&quot;</i>.<i class="f">to_owned</i>(), <i class="s">&quot;&quot;</i>.<i class="f">to_owned</i>());
+        <i class="k">let</i> story = <i class="t">Story</i>::<i class="f">new</i>(<i class="s">&quot;S&quot;</i>.<i class="f">to_owned</i>(), <i class="s">&quot;&quot;</i>.<i class="f">to_owned</i>());
+
+        <i class="m">assert_eq!</i>(epic.status, <i class="t">Status</i>::<i class="t">Open</i>);
+        <i class="m">assert!</i>(epic.stories.<i class="f">is_empty</i>());
+        <i class="m">assert_eq!</i>(story.status, <i class="t">Status</i>::<i class="t">Open</i>);
+    }
+}</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test</code></figcaption><pre tabindex="0">error[E0425]: cannot find type `DBState` in this scope
+error[E0433]: cannot find type `Status` in this scope
+error[E0433]: cannot find type `Epic` in this scope
+error[E0433]: cannot find type `Story` in this scope
+error: could not compile `my-jira` (bin &quot;my-jira&quot; test) due to 7 previous errors; 1 warning emitted</pre></figure>
+<h3 id="green-write-the-types">Green: write the types</h3>
+<figure class="code"><figcaption><b>src/models.rs</b><span>add at the top of the file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> serde::{<i class="t">Deserialize</i>, <i class="t">Serialize</i>};
+<i class="k">use</i> std::collections::<i class="t">HashMap</i>;
+
+<i class="a">#[derive(Serialize, Deserialize, PartialEq, Eq, Debug, Clone)]</i>
+<i class="k">pub</i> <i class="k">enum</i> <i class="t">Status</i> {
+    <i class="t">Open</i>,
+    <i class="t">InProgress</i>,
+    <i class="t">Resolved</i>,
+    <i class="t">Closed</i>,
+}
+
+<i class="a">#[derive(Serialize, Deserialize, PartialEq, Eq, Debug, Clone)]</i>
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">Epic</i> {
+    <i class="k">pub</i> name: <i class="t">String</i>,
+    <i class="k">pub</i> description: <i class="t">String</i>,
+    <i class="k">pub</i> status: <i class="t">Status</i>,
+    <i class="k">pub</i> stories: <i class="t">Vec</i>&lt;u32&gt;,
+}
+
+<i class="k">impl</i> <i class="t">Epic</i> {
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">new</i>(name: <i class="t">String</i>, description: <i class="t">String</i>) -&gt; <i class="k">Self</i> {
+        <i class="k">Self</i> { name, description, status: <i class="t">Status</i>::<i class="t">Open</i>, stories: <i class="m">vec!</i>[] }
+    }
+}
+
+<i class="a">#[derive(Serialize, Deserialize, PartialEq, Eq, Debug, Clone)]</i>
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">Story</i> {
+    <i class="k">pub</i> name: <i class="t">String</i>,
+    <i class="k">pub</i> description: <i class="t">String</i>,
+    <i class="k">pub</i> status: <i class="t">Status</i>,
+}
+
+<i class="k">impl</i> <i class="t">Story</i> {
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">new</i>(name: <i class="t">String</i>, description: <i class="t">String</i>) -&gt; <i class="k">Self</i> {
+        <i class="k">Self</i> { name, description, status: <i class="t">Status</i>::<i class="t">Open</i> }
+    }
+}
+
+<i class="a">#[derive(Serialize, Deserialize, PartialEq, Eq, Debug, Clone)]</i>
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">DBState</i> {
+    <i class="k">pub</i> last_item_id: u32,
+    <i class="k">pub</i> epics: <i class="t">HashMap</i>&lt;u32, <i class="t">Epic</i>&gt;,
+    <i class="k">pub</i> stories: <i class="t">HashMap</i>&lt;u32, <i class="t">Story</i>&gt;,
+}</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test</code></figcaption><pre tabindex="0">test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<p><strong>What to notice</strong></p>
+<ul><li><code>#[derive(...)]</code> writes trait implementations for you at compile time. <code>Serialize</code> and <code>Deserialize</code> come from serde, <code>PartialEq</code> powers <code>assert_eq!</code>, and <code>Debug</code> prints values when an assertion fails.</li><li>JSON keys are always strings, yet the map key is <code>u32</code>. <code>serde_json</code> parses <code>&quot;1&quot;</code> into <code>1</code> for you.</li><li>An epic stores story <strong>ids</strong>, not stories. Owning the stories inside the epic <em>and</em> in the <code>stories</code> map would mean two copies to keep in step. An id works like a foreign key.</li></ul>
+<h3 id="red-then-green-display-a-status">Red, then green: display a status</h3>
+<p>Users should see <code>IN PROGRESS</code>, not <code>InProgress</code>.</p>
+<figure class="code"><figcaption><b>src/models.rs</b><span>add at the end of <code>mod tests</code></span></figcaption><pre tabindex="0"><code>    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">status_should_display_in_capitals</i>() {
+        <i class="m">assert_eq!</i>(<i class="t">Status</i>::<i class="t">Open</i>.<i class="f">to_string</i>(), <i class="s">&quot;OPEN&quot;</i>);
+        <i class="m">assert_eq!</i>(<i class="t">Status</i>::<i class="t">InProgress</i>.<i class="f">to_string</i>(), <i class="s">&quot;IN PROGRESS&quot;</i>);
+        <i class="m">assert_eq!</i>(<i class="t">Status</i>::<i class="t">Resolved</i>.<i class="f">to_string</i>(), <i class="s">&quot;RESOLVED&quot;</i>);
+        <i class="m">assert_eq!</i>(<i class="t">Status</i>::<i class="t">Closed</i>.<i class="f">to_string</i>(), <i class="s">&quot;CLOSED&quot;</i>);
+    }</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test</code></figcaption><pre tabindex="0">error[E0599]: `models::Status` doesn&#x27;t implement `std::fmt::Display`
+error: could not compile `my-jira` (bin &quot;my-jira&quot; test) due to 4 previous errors</pre></figure>
+<figure class="code"><figcaption><b>src/models.rs</b><span>add at the top of the file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> std::fmt::<i class="t">Display</i>;
+
+<i class="k">impl</i> <i class="t">Display</i> <i class="k">for</i> <i class="t">Status</i> {
+    <i class="k">fn</i> <i class="f">fmt</i>(&amp;<i class="k">self</i>, f: &amp;<i class="k">mut</i> std::fmt::<i class="t">Formatter</i>&lt;<i class="l">&#x27;_</i>&gt;) -&gt; std::fmt::<i class="t">Result</i> {
+        <i class="c">// pad() respects width specifiers such as {:&lt;10}; write!() would ignore them.</i>
+        f.<i class="f">pad</i>(<i class="k">match</i> <i class="k">self</i> {
+            <i class="k">Self</i>::<i class="t">Open</i> =&gt; <i class="s">&quot;OPEN&quot;</i>,
+            <i class="k">Self</i>::<i class="t">InProgress</i> =&gt; <i class="s">&quot;IN PROGRESS&quot;</i>,
+            <i class="k">Self</i>::<i class="t">Resolved</i> =&gt; <i class="s">&quot;RESOLVED&quot;</i>,
+            <i class="k">Self</i>::<i class="t">Closed</i> =&gt; <i class="s">&quot;CLOSED&quot;</i>,
+        })
+    }
+}
+</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test</code></figcaption><pre tabindex="0">test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<p>You never wrote <code>to_string()</code>. The standard library has a <strong>blanket implementation</strong>, <code>impl&lt;T: Display&gt; ToString for T</code>, so anything that implements <code>Display</code> gets it. The <code>match</code> has no <code>_</code> arm on purpose: add a fifth status later and the compiler will point you here.</p>
+<h2 id="3-read-and-write-the-file">3. Read and write the file</h2>
+<aside class="theory"><p class="lab">Theory</p><p class="ttl">Traits as seams</p><p>A <strong>seam</strong> is a place where you can swap one implementation for another without editing the code around it. If the business logic calls <code>fs::read_to_string</code> directly, every test needs a real file. If it calls a <code>Database</code> trait, tests can pass in something that lives in memory. You will use this same seam again in part 11 to add Redis.</p></aside>
+<h3 id="red-define-the-trait-leave-the-body-for-later">Red: define the trait, leave the body for later</h3>
+<figure class="code"><figcaption><b>src/db.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> std::fs;
+
+<i class="k">use</i> anyhow::{anyhow, <i class="t">Result</i>};
+
+<i class="k">use</i> <i class="k">crate</i>::models::{<i class="t">DBState</i>, <i class="t">Epic</i>, <i class="t">Status</i>, <i class="t">Story</i>};
+
+<i class="k">pub</i> <i class="k">trait</i> <i class="t">Database</i> {
+    <i class="k">fn</i> <i class="f">read_db</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">DBState</i>&gt;;
+    <i class="k">fn</i> <i class="f">write_db</i>(&amp;<i class="k">self</i>, db_state: &amp;<i class="t">DBState</i>) -&gt; <i class="t">Result</i>&lt;()&gt;;
+}
+
+<i class="k">struct</i> <i class="t">JSONFileDatabase</i> {
+    <i class="k">pub</i> file_path: <i class="t">String</i>,
+}
+
+<i class="k">impl</i> <i class="t">Database</i> <i class="k">for</i> <i class="t">JSONFileDatabase</i> {
+    <i class="k">fn</i> <i class="f">read_db</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">DBState</i>&gt; {
+        <i class="m">todo!</i>()
+    }
+
+    <i class="k">fn</i> <i class="f">write_db</i>(&amp;<i class="k">self</i>, db_state: &amp;<i class="t">DBState</i>) -&gt; <i class="t">Result</i>&lt;()&gt; {
+        <i class="m">todo!</i>()
+    }
+}
+
+<i class="a">#[cfg(test)]</i>
+<i class="k">mod</i> tests {
+    <i class="k">use</i> <i class="k">super</i>::*;
+
+    <i class="k">mod</i> json_file {
+        <i class="k">use</i> <i class="k">super</i>::*;
+        <i class="k">use</i> std::{collections::<i class="t">HashMap</i>, io::<i class="t">Write</i>};
+
+        <i class="c">/// Returns the file too: the temporary file is deleted when it is dropped.</i>
+        <i class="k">fn</i> <i class="f">db_with</i>(contents: &amp;str) -&gt; (<i class="t">JSONFileDatabase</i>, tempfile::<i class="t">NamedTempFile</i>) {
+            <i class="k">let</i> <i class="k">mut</i> file = tempfile::<i class="t">NamedTempFile</i>::<i class="f">new</i>().<i class="f">unwrap</i>();
+            <i class="m">write!</i>(file, <i class="s">&quot;{contents}&quot;</i>).<i class="f">unwrap</i>();
+            <i class="k">let</i> file_path = file.<i class="f">path</i>().<i class="f">to_str</i>().<i class="f">unwrap</i>().<i class="f">to_owned</i>();
+            (<i class="t">JSONFileDatabase</i> { file_path }, file)
+        }
+
+        <i class="a">#[test]</i>
+        <i class="k">fn</i> <i class="f">read_should_fail_with_invalid_path</i>() {
+            <i class="k">let</i> db = <i class="t">JSONFileDatabase</i> { file_path: <i class="s">&quot;INVALID_PATH&quot;</i>.<i class="f">to_owned</i>() };
+            <i class="m">assert!</i>(db.<i class="f">read_db</i>().<i class="f">is_err</i>());
+        }
+
+        <i class="a">#[test]</i>
+        <i class="k">fn</i> <i class="f">read_should_fail_with_invalid_json</i>() {
+            <i class="k">let</i> (db, _file) = <i class="f">db_with</i>(<i class="s">r#&quot;{ &quot;last_item_id&quot;: 0 epics: {} }&quot;#</i>);
+            <i class="m">assert!</i>(db.<i class="f">read_db</i>().<i class="f">is_err</i>());
+        }
+
+        <i class="a">#[test]</i>
+        <i class="k">fn</i> <i class="f">write_then_read_should_return_the_same_state</i>() {
+            <i class="k">let</i> (db, _file) = <i class="f">db_with</i>(<i class="s">&quot;&quot;</i>);
+            <i class="k">let</i> <i class="k">mut</i> epic = <i class="t">Epic</i>::<i class="f">new</i>(<i class="s">&quot;epic&quot;</i>.<i class="f">to_owned</i>(), <i class="s">&quot;&quot;</i>.<i class="f">to_owned</i>());
+            epic.stories.<i class="f">push</i>(<i class="n">2</i>);
+            <i class="k">let</i> state = <i class="t">DBState</i> {
+                last_item_id: <i class="n">2</i>,
+                epics: <i class="t">HashMap</i>::<i class="f">from</i>([(<i class="n">1</i>, epic)]),
+                stories: <i class="t">HashMap</i>::<i class="f">from</i>([(<i class="n">2</i>, <i class="t">Story</i>::<i class="f">new</i>(<i class="s">&quot;story&quot;</i>.<i class="f">to_owned</i>(), <i class="s">&quot;&quot;</i>.<i class="f">to_owned</i>()))]),
+            };
+
+            db.<i class="f">write_db</i>(&amp;state).<i class="f">unwrap</i>();
+
+            <i class="m">assert_eq!</i>(db.<i class="f">read_db</i>().<i class="f">unwrap</i>(), state);
+        }
+    }
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/main.rs</b><span>add at the top of the file</span></figcaption><pre tabindex="0"><code><i class="k">mod</i> db;</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test json_file</code></figcaption><pre tabindex="0">test db::tests::json_file::read_should_fail_with_invalid_path ... FAILED
+test db::tests::json_file::write_then_read_should_return_the_same_state ... FAILED
+test db::tests::json_file::read_should_fail_with_invalid_json ... FAILED
+  not yet implemented
+  not yet implemented
+  not yet implemented
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 3 filtered out</pre></figure>
+<h3 id="green">Green</h3>
+<figure class="code"><figcaption><b>src/db.rs</b><span>replace <code>impl Database for JSONFileDatabase</code></span></figcaption><pre tabindex="0"><code><i class="k">impl</i> <i class="t">Database</i> <i class="k">for</i> <i class="t">JSONFileDatabase</i> {
+    <i class="k">fn</i> <i class="f">read_db</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">DBState</i>&gt; {
+        <i class="k">let</i> content = fs::<i class="f">read_to_string</i>(&amp;<i class="k">self</i>.file_path)?;
+        <i class="t">Ok</i>(serde_json::<i class="f">from_str</i>(&amp;content)?)
+    }
+
+    <i class="k">fn</i> <i class="f">write_db</i>(&amp;<i class="k">self</i>, db_state: &amp;<i class="t">DBState</i>) -&gt; <i class="t">Result</i>&lt;()&gt; {
+        fs::<i class="f">write</i>(&amp;<i class="k">self</i>.file_path, serde_json::<i class="f">to_vec</i>(db_state)?)?;
+        <i class="t">Ok</i>(())
+    }
+}</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test</code></figcaption><pre tabindex="0">test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<aside class="theory"><p class="lab">Theory</p><p class="ttl">What <code>?</code> really does</p><p><code>expr?</code> unwraps an <code>Ok</code>, or returns early with the <code>Err</code>. On the way out it calls <code>From::from</code> on the error. The two lines of <code>read_db</code> can fail with different types, <code>std::io::Error</code> and <code>serde_json::Error</code>. <code>anyhow::Error</code> implements <code>From</code> for any standard error, so both become one type and <code>?</code> works on each.</p></aside>
+<h2 id="4-create-epics-and-stories">4. Create epics and stories</h2>
+<p><code>JiraDatabase</code> holds the business rules: hand out ids, link stories to epics, clean up after deletes. It talks to storage only through the trait.</p>
+<h3 id="red-a-mock-database-and-the-first-rules">Red: a mock database and the first rules</h3>
+<figure class="code"><figcaption><b>src/db.rs</b><span>replace <code>pub trait Database</code></span></figcaption><pre tabindex="0"><code><i class="k">pub</i> <i class="k">struct</i> <i class="t">JiraDatabase</i> {
+    <i class="k">pub</i> database: <i class="t">Box</i>&lt;<i class="k">dyn</i> <i class="t">Database</i>&gt;,
+}
+
+<i class="k">impl</i> <i class="t">JiraDatabase</i> {
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">new</i>(file_path: <i class="t">String</i>) -&gt; <i class="k">Self</i> {
+        <i class="k">Self</i> { database: <i class="t">Box</i>::<i class="f">new</i>(<i class="t">JSONFileDatabase</i> { file_path }) }
+    }
+
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">read_db</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">DBState</i>&gt; {
+        <i class="k">self</i>.database.<i class="f">read_db</i>()
+    }
+
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">create_epic</i>(&amp;<i class="k">self</i>, epic: <i class="t">Epic</i>) -&gt; <i class="t">Result</i>&lt;u32&gt; {
+        <i class="m">todo!</i>()
+    }
+
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">create_story</i>(&amp;<i class="k">self</i>, story: <i class="t">Story</i>, epic_id: u32) -&gt; <i class="t">Result</i>&lt;u32&gt; {
+        <i class="m">todo!</i>()
+    }
+}
+
+<i class="k">pub</i> <i class="k">trait</i> <i class="t">Database</i> {
+    <i class="k">fn</i> <i class="f">read_db</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">DBState</i>&gt;;
+    <i class="k">fn</i> <i class="f">write_db</i>(&amp;<i class="k">self</i>, db_state: &amp;<i class="t">DBState</i>) -&gt; <i class="t">Result</i>&lt;()&gt;;
+}
+
+<i class="a">#[cfg(test)]</i>
+<i class="k">pub</i> <i class="k">mod</i> test_utils {
+    <i class="k">use</i> <i class="k">super</i>::*;
+    <i class="k">use</i> std::{cell::<i class="t">RefCell</i>, collections::<i class="t">HashMap</i>};
+
+    <i class="k">pub</i> <i class="k">struct</i> <i class="t">MockDB</i> {
+        state: <i class="t">RefCell</i>&lt;<i class="t">DBState</i>&gt;,
+    }
+
+    <i class="k">impl</i> <i class="t">MockDB</i> {
+        <i class="k">pub</i> <i class="k">fn</i> <i class="f">new</i>() -&gt; <i class="k">Self</i> {
+            <i class="k">Self</i> {
+                state: <i class="t">RefCell</i>::<i class="f">new</i>(<i class="t">DBState</i> {
+                    last_item_id: <i class="n">0</i>,
+                    epics: <i class="t">HashMap</i>::<i class="f">new</i>(),
+                    stories: <i class="t">HashMap</i>::<i class="f">new</i>(),
+                }),
+            }
+        }
+    }
+
+    <i class="k">impl</i> <i class="t">Database</i> <i class="k">for</i> <i class="t">MockDB</i> {
+        <i class="k">fn</i> <i class="f">read_db</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">DBState</i>&gt; {
+            <i class="t">Ok</i>(<i class="k">self</i>.state.<i class="f">borrow</i>().<i class="f">clone</i>())
+        }
+
+        <i class="k">fn</i> <i class="f">write_db</i>(&amp;<i class="k">self</i>, db_state: &amp;<i class="t">DBState</i>) -&gt; <i class="t">Result</i>&lt;()&gt; {
+            *<i class="k">self</i>.state.<i class="f">borrow_mut</i>() = db_state.<i class="f">clone</i>();
+            <i class="t">Ok</i>(())
+        }
+    }
+
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">mock_jira</i>() -&gt; <i class="t">JiraDatabase</i> {
+        <i class="t">JiraDatabase</i> { database: <i class="t">Box</i>::<i class="f">new</i>(<i class="t">MockDB</i>::<i class="f">new</i>()) }
+    }
+
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">epic</i>() -&gt; <i class="t">Epic</i> {
+        <i class="t">Epic</i>::<i class="f">new</i>(<i class="s">&quot;epic&quot;</i>.<i class="f">to_owned</i>(), <i class="s">&quot;about the epic&quot;</i>.<i class="f">to_owned</i>())
+    }
+
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">story</i>() -&gt; <i class="t">Story</i> {
+        <i class="t">Story</i>::<i class="f">new</i>(<i class="s">&quot;story&quot;</i>.<i class="f">to_owned</i>(), <i class="s">&quot;about the story&quot;</i>.<i class="f">to_owned</i>())
+    }
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/db.rs</b><span>add at the end of <code>mod tests</code></span></figcaption><pre tabindex="0"><code>    <i class="k">use</i> <i class="k">super</i>::test_utils::*;
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">create_epic_should_store_it_under_a_new_id</i>() {
+        <i class="k">let</i> db = <i class="f">mock_jira</i>();
+
+        <i class="k">let</i> id = db.<i class="f">create_epic</i>(<i class="f">epic</i>()).<i class="f">unwrap</i>();
+
+        <i class="k">let</i> state = db.<i class="f">read_db</i>().<i class="f">unwrap</i>();
+        <i class="m">assert_eq!</i>(id, <i class="n">1</i>);
+        <i class="m">assert_eq!</i>(state.last_item_id, <i class="n">1</i>);
+        <i class="m">assert_eq!</i>(state.epics.<i class="f">get</i>(&amp;id), <i class="t">Some</i>(&amp;<i class="f">epic</i>()));
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">create_story_should_fail_without_an_epic</i>() {
+        <i class="m">assert!</i>(<i class="f">mock_jira</i>().<i class="f">create_story</i>(<i class="f">story</i>(), <i class="n">999</i>).<i class="f">is_err</i>());
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">create_story_should_link_it_to_the_epic</i>() {
+        <i class="k">let</i> db = <i class="f">mock_jira</i>();
+        <i class="k">let</i> epic_id = db.<i class="f">create_epic</i>(<i class="f">epic</i>()).<i class="f">unwrap</i>();
+
+        <i class="k">let</i> id = db.<i class="f">create_story</i>(<i class="f">story</i>(), epic_id).<i class="f">unwrap</i>();
+
+        <i class="k">let</i> state = db.<i class="f">read_db</i>().<i class="f">unwrap</i>();
+        <i class="m">assert_eq!</i>(id, <i class="n">2</i>);
+        <i class="m">assert_eq!</i>(state.last_item_id, <i class="n">2</i>);
+        <i class="m">assert_eq!</i>(state.epics[&amp;epic_id].stories, <i class="m">vec!</i>[id]);
+        <i class="m">assert_eq!</i>(state.stories.<i class="f">get</i>(&amp;id), <i class="t">Some</i>(&amp;<i class="f">story</i>()));
+    }</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test create_</code></figcaption><pre tabindex="0">test db::tests::create_story_should_fail_without_an_epic ... FAILED
+test db::tests::create_story_should_link_it_to_the_epic ... FAILED
+test db::tests::create_epic_should_store_it_under_a_new_id ... FAILED
+  not yet implemented
+  not yet implemented
+  not yet implemented
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 6 filtered out</pre></figure>
+<aside class="theory"><p class="lab">Theory</p><p class="ttl"><code>Box&lt;dyn Database&gt;</code> and <code>RefCell</code></p><p><code>dyn Database</code> is a <strong>trait object</strong>: "some type that implements <code>Database</code>, decided at run time". Its size isn't known at compile time, so it sits behind a pointer, here a <code>Box</code>. Method calls go through a small table of function pointers called a <em>vtable</em>.</p>
+<p><code>write_db</code> takes <code>&amp;self</code>, which suits a file but not a mock that must change a field. <code>RefCell</code> provides <strong>interior mutability</strong>: it moves the borrow check from compile time to run time. Two overlapping <code>borrow_mut()</code> calls would panic instead of failing to compile.</p></aside>
+<h3 id="green-2">Green</h3>
+<figure class="code"><figcaption><b>src/db.rs</b><span>replace <code>pub fn create_epic</code></span></figcaption><pre tabindex="0"><code>    <i class="k">pub</i> <i class="k">fn</i> <i class="f">create_epic</i>(&amp;<i class="k">self</i>, epic: <i class="t">Epic</i>) -&gt; <i class="t">Result</i>&lt;u32&gt; {
+        <i class="k">let</i> <i class="k">mut</i> state = <i class="k">self</i>.database.<i class="f">read_db</i>()?;
+
+        <i class="k">let</i> new_id = state.last_item_id + <i class="n">1</i>;
+        state.last_item_id = new_id;
+        state.epics.<i class="f">insert</i>(new_id, epic);
+
+        <i class="k">self</i>.database.<i class="f">write_db</i>(&amp;state)?;
+        <i class="t">Ok</i>(new_id)
+    }</code></pre></figure>
+<figure class="code"><figcaption><b>src/db.rs</b><span>replace <code>pub fn create_story</code></span></figcaption><pre tabindex="0"><code>    <i class="k">pub</i> <i class="k">fn</i> <i class="f">create_story</i>(&amp;<i class="k">self</i>, story: <i class="t">Story</i>, epic_id: u32) -&gt; <i class="t">Result</i>&lt;u32&gt; {
+        <i class="k">let</i> <i class="k">mut</i> state = <i class="k">self</i>.database.<i class="f">read_db</i>()?;
+
+        <i class="k">let</i> new_id = state.last_item_id + <i class="n">1</i>;
+        state.last_item_id = new_id;
+        state.stories.<i class="f">insert</i>(new_id, story);
+        state
+            .epics
+            .<i class="f">get_mut</i>(&amp;epic_id)
+            .<i class="f">ok_or_else</i>(|| <i class="m">anyhow!</i>(<i class="s">&quot;could not find epic in database!&quot;</i>))?
+            .stories
+            .<i class="f">push</i>(new_id);
+
+        <i class="k">self</i>.database.<i class="f">write_db</i>(&amp;state)?;
+        <i class="t">Ok</i>(new_id)
+    }</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test</code></figcaption><pre tabindex="0">test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<p><code>get_mut</code> returns an <code>Option</code>, and <code>ok_or_else</code> turns <code>None</code> into an error so <code>?</code> can use it. The story goes into the map before the epic is checked, and that is still safe: <code>state</code> is a private copy, and an early return means it is never written.</p>
+<h2 id="5-update-and-delete">5. Update and delete</h2>
+<h3 id="red">Red</h3>
+<figure class="code"><figcaption><b>src/db.rs</b><span>add at the end of <code>impl JiraDatabase</code></span></figcaption><pre tabindex="0"><code>    <i class="k">pub</i> <i class="k">fn</i> <i class="f">delete_epic</i>(&amp;<i class="k">self</i>, epic_id: u32) -&gt; <i class="t">Result</i>&lt;()&gt; {
+        <i class="m">todo!</i>()
+    }
+
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">delete_story</i>(&amp;<i class="k">self</i>, epic_id: u32, story_id: u32) -&gt; <i class="t">Result</i>&lt;()&gt; {
+        <i class="m">todo!</i>()
+    }
+
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">update_epic_status</i>(&amp;<i class="k">self</i>, epic_id: u32, status: <i class="t">Status</i>) -&gt; <i class="t">Result</i>&lt;()&gt; {
+        <i class="m">todo!</i>()
+    }
+
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">update_story_status</i>(&amp;<i class="k">self</i>, story_id: u32, status: <i class="t">Status</i>) -&gt; <i class="t">Result</i>&lt;()&gt; {
+        <i class="m">todo!</i>()
+    }</code></pre></figure>
+<figure class="code"><figcaption><b>src/db.rs</b><span>add at the end of <code>mod tests</code></span></figcaption><pre tabindex="0"><code>    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">operations_should_fail_for_unknown_ids</i>() {
+        <i class="k">let</i> db = <i class="f">mock_jira</i>();
+        <i class="k">let</i> epic_id = db.<i class="f">create_epic</i>(<i class="f">epic</i>()).<i class="f">unwrap</i>();
+        <i class="k">let</i> story_id = db.<i class="f">create_story</i>(<i class="f">story</i>(), epic_id).<i class="f">unwrap</i>();
+
+        <i class="m">assert!</i>(db.<i class="f">delete_epic</i>(<i class="n">999</i>).<i class="f">is_err</i>());
+        <i class="m">assert!</i>(db.<i class="f">delete_story</i>(<i class="n">999</i>, story_id).<i class="f">is_err</i>());
+        <i class="m">assert!</i>(db.<i class="f">delete_story</i>(epic_id, <i class="n">999</i>).<i class="f">is_err</i>());
+        <i class="m">assert!</i>(db.<i class="f">update_epic_status</i>(<i class="n">999</i>, <i class="t">Status</i>::<i class="t">Closed</i>).<i class="f">is_err</i>());
+        <i class="m">assert!</i>(db.<i class="f">update_story_status</i>(<i class="n">999</i>, <i class="t">Status</i>::<i class="t">Closed</i>).<i class="f">is_err</i>());
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">delete_epic_should_delete_its_stories_too</i>() {
+        <i class="k">let</i> db = <i class="f">mock_jira</i>();
+        <i class="k">let</i> epic_id = db.<i class="f">create_epic</i>(<i class="f">epic</i>()).<i class="f">unwrap</i>();
+        db.<i class="f">create_story</i>(<i class="f">story</i>(), epic_id).<i class="f">unwrap</i>();
+
+        db.<i class="f">delete_epic</i>(epic_id).<i class="f">unwrap</i>();
+
+        <i class="k">let</i> state = db.<i class="f">read_db</i>().<i class="f">unwrap</i>();
+        <i class="m">assert!</i>(state.epics.<i class="f">is_empty</i>());
+        <i class="m">assert!</i>(state.stories.<i class="f">is_empty</i>());
+        <i class="m">assert_eq!</i>(state.last_item_id, <i class="n">2</i>, <i class="s">&quot;ids are never reused&quot;</i>);
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">delete_story_should_unlink_it_from_the_epic</i>() {
+        <i class="k">let</i> db = <i class="f">mock_jira</i>();
+        <i class="k">let</i> epic_id = db.<i class="f">create_epic</i>(<i class="f">epic</i>()).<i class="f">unwrap</i>();
+        <i class="k">let</i> story_id = db.<i class="f">create_story</i>(<i class="f">story</i>(), epic_id).<i class="f">unwrap</i>();
+
+        db.<i class="f">delete_story</i>(epic_id, story_id).<i class="f">unwrap</i>();
+
+        <i class="k">let</i> state = db.<i class="f">read_db</i>().<i class="f">unwrap</i>();
+        <i class="m">assert!</i>(state.epics[&amp;epic_id].stories.<i class="f">is_empty</i>());
+        <i class="m">assert!</i>(state.stories.<i class="f">is_empty</i>());
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">update_status_should_change_only_the_status</i>() {
+        <i class="k">let</i> db = <i class="f">mock_jira</i>();
+        <i class="k">let</i> epic_id = db.<i class="f">create_epic</i>(<i class="f">epic</i>()).<i class="f">unwrap</i>();
+        <i class="k">let</i> story_id = db.<i class="f">create_story</i>(<i class="f">story</i>(), epic_id).<i class="f">unwrap</i>();
+
+        db.<i class="f">update_epic_status</i>(epic_id, <i class="t">Status</i>::<i class="t">Closed</i>).<i class="f">unwrap</i>();
+        db.<i class="f">update_story_status</i>(story_id, <i class="t">Status</i>::<i class="t">Resolved</i>).<i class="f">unwrap</i>();
+
+        <i class="k">let</i> state = db.<i class="f">read_db</i>().<i class="f">unwrap</i>();
+        <i class="m">assert_eq!</i>(state.epics[&amp;epic_id].status, <i class="t">Status</i>::<i class="t">Closed</i>);
+        <i class="m">assert_eq!</i>(state.epics[&amp;epic_id].name, <i class="s">&quot;epic&quot;</i>);
+        <i class="m">assert_eq!</i>(state.stories[&amp;story_id].status, <i class="t">Status</i>::<i class="t">Resolved</i>);
+    }</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test db::</code></figcaption><pre tabindex="0">test db::tests::update_status_should_change_only_the_status ... FAILED
+test db::tests::delete_story_should_unlink_it_from_the_epic ... FAILED
+test db::tests::operations_should_fail_for_unknown_ids ... FAILED
+test db::tests::delete_epic_should_delete_its_stories_too ... FAILED
+  not yet implemented
+  not yet implemented
+  not yet implemented
+test result: FAILED. 6 passed; 4 failed; 0 ignored; 0 measured; 3 filtered out</pre></figure>
+<h3 id="green-3">Green</h3>
+<figure class="code"><figcaption><b>src/db.rs</b><span>replace <code>pub fn delete_epic</code></span></figcaption><pre tabindex="0"><code>    <i class="k">pub</i> <i class="k">fn</i> <i class="f">delete_epic</i>(&amp;<i class="k">self</i>, epic_id: u32) -&gt; <i class="t">Result</i>&lt;()&gt; {
+        <i class="k">let</i> <i class="k">mut</i> state = <i class="k">self</i>.database.<i class="f">read_db</i>()?;
+
+        <i class="k">let</i> epic = state
+            .epics
+            .<i class="f">remove</i>(&amp;epic_id)
+            .<i class="f">ok_or_else</i>(|| <i class="m">anyhow!</i>(<i class="s">&quot;could not find epic in database!&quot;</i>))?;
+        <i class="k">for</i> story_id <i class="k">in</i> &amp;epic.stories {
+            state.stories.<i class="f">remove</i>(story_id);
+        }
+
+        <i class="k">self</i>.database.<i class="f">write_db</i>(&amp;state)
+    }</code></pre></figure>
+<figure class="code"><figcaption><b>src/db.rs</b><span>replace <code>pub fn delete_story</code></span></figcaption><pre tabindex="0"><code>    <i class="k">pub</i> <i class="k">fn</i> <i class="f">delete_story</i>(&amp;<i class="k">self</i>, epic_id: u32, story_id: u32) -&gt; <i class="t">Result</i>&lt;()&gt; {
+        <i class="k">let</i> <i class="k">mut</i> state = <i class="k">self</i>.database.<i class="f">read_db</i>()?;
+
+        <i class="k">let</i> epic = state
+            .epics
+            .<i class="f">get_mut</i>(&amp;epic_id)
+            .<i class="f">ok_or_else</i>(|| <i class="m">anyhow!</i>(<i class="s">&quot;could not find epic in database!&quot;</i>))?;
+        <i class="k">let</i> index = epic
+            .stories
+            .<i class="f">iter</i>()
+            .<i class="f">position</i>(|id| *id == story_id)
+            .<i class="f">ok_or_else</i>(|| <i class="m">anyhow!</i>(<i class="s">&quot;story id not found in epic stories vector&quot;</i>))?;
+        epic.stories.<i class="f">remove</i>(index);
+        state.stories.<i class="f">remove</i>(&amp;story_id);
+
+        <i class="k">self</i>.database.<i class="f">write_db</i>(&amp;state)
+    }</code></pre></figure>
+<figure class="code"><figcaption><b>src/db.rs</b><span>replace <code>pub fn update_epic_status</code></span></figcaption><pre tabindex="0"><code>    <i class="k">pub</i> <i class="k">fn</i> <i class="f">update_epic_status</i>(&amp;<i class="k">self</i>, epic_id: u32, status: <i class="t">Status</i>) -&gt; <i class="t">Result</i>&lt;()&gt; {
+        <i class="k">let</i> <i class="k">mut</i> state = <i class="k">self</i>.database.<i class="f">read_db</i>()?;
+
+        state
+            .epics
+            .<i class="f">get_mut</i>(&amp;epic_id)
+            .<i class="f">ok_or_else</i>(|| <i class="m">anyhow!</i>(<i class="s">&quot;could not find epic in database!&quot;</i>))?
+            .status = status;
+
+        <i class="k">self</i>.database.<i class="f">write_db</i>(&amp;state)
+    }</code></pre></figure>
+<figure class="code"><figcaption><b>src/db.rs</b><span>replace <code>pub fn update_story_status</code></span></figcaption><pre tabindex="0"><code>    <i class="k">pub</i> <i class="k">fn</i> <i class="f">update_story_status</i>(&amp;<i class="k">self</i>, story_id: u32, status: <i class="t">Status</i>) -&gt; <i class="t">Result</i>&lt;()&gt; {
+        <i class="k">let</i> <i class="k">mut</i> state = <i class="k">self</i>.database.<i class="f">read_db</i>()?;
+
+        state
+            .stories
+            .<i class="f">get_mut</i>(&amp;story_id)
+            .<i class="f">ok_or_else</i>(|| <i class="m">anyhow!</i>(<i class="s">&quot;could not find story in database!&quot;</i>))?
+            .status = status;
+
+        <i class="k">self</i>.database.<i class="f">write_db</i>(&amp;state)
+    }</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test</code></figcaption><pre tabindex="0">test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<p>In <code>delete_epic</code>, <code>remove</code> hands you <strong>ownership</strong> of the epic. You can then loop over <code>epic.stories</code> while changing <code>state.stories</code>, because the epic is no longer part of <code>state</code>.</p>
+<p>In <code>delete_story</code>, <code>epic</code> is a mutable borrow into <code>state.epics</code>, and the next line changes <code>state.stories</code>. The compiler accepts that because it tracks borrows of separate struct fields separately.</p>
+<h2 id="6-fit-text-into-columns">6. Fit text into columns</h2>
+<p>Tables need fixed-width cells: short text is padded, and long text is cut with an ellipsis. It is a pure function, which makes it the easiest kind of code to test.</p>
+<h3 id="red-2">Red</h3>
+<figure class="code"><figcaption><b>src/ui/mod.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">mod</i> pages;
+
+<i class="k">pub</i> <i class="k">use</i> pages::*;</code></pre></figure>
+<figure class="code"><figcaption><b>src/ui/pages/mod.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">mod</i> page_helpers;</code></pre></figure>
+<figure class="code"><figcaption><b>src/ui/pages/page_helpers.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> ellipse::<i class="t">Ellipse</i>;
+
+<i class="k">pub</i> <i class="k">fn</i> <i class="f">get_column_string</i>(text: &amp;str, width: usize) -&gt; <i class="t">String</i> {
+    <i class="m">todo!</i>()
+}
+
+<i class="a">#[cfg(test)]</i>
+<i class="k">mod</i> tests {
+    <i class="k">use</i> <i class="k">super</i>::*;
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">short_text_should_be_padded</i>() {
+        <i class="m">assert_eq!</i>(<i class="f">get_column_string</i>(<i class="s">&quot;&quot;</i>, <i class="n">6</i>), <i class="s">&quot;      &quot;</i>);
+        <i class="m">assert_eq!</i>(<i class="f">get_column_string</i>(<i class="s">&quot;test&quot;</i>, <i class="n">6</i>), <i class="s">&quot;test  &quot;</i>);
+        <i class="m">assert_eq!</i>(<i class="f">get_column_string</i>(<i class="s">&quot;testme&quot;</i>, <i class="n">6</i>), <i class="s">&quot;testme&quot;</i>);
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">long_text_should_end_with_dots</i>() {
+        <i class="m">assert_eq!</i>(<i class="f">get_column_string</i>(<i class="s">&quot;testmetest&quot;</i>, <i class="n">6</i>), <i class="s">&quot;tes...&quot;</i>);
+        <i class="m">assert_eq!</i>(<i class="f">get_column_string</i>(<i class="s">&quot;testmetest&quot;</i>, <i class="n">4</i>), <i class="s">&quot;t...&quot;</i>);
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">very_narrow_columns_should_contain_only_dots</i>() {
+        <i class="m">assert_eq!</i>(<i class="f">get_column_string</i>(<i class="s">&quot;testmetest&quot;</i>, <i class="n">3</i>), <i class="s">&quot;...&quot;</i>);
+        <i class="m">assert_eq!</i>(<i class="f">get_column_string</i>(<i class="s">&quot;testmetest&quot;</i>, <i class="n">1</i>), <i class="s">&quot;.&quot;</i>);
+        <i class="m">assert_eq!</i>(<i class="f">get_column_string</i>(<i class="s">&quot;testmetest&quot;</i>, <i class="n">0</i>), <i class="s">&quot;&quot;</i>);
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">width_should_count_characters_not_bytes</i>() {
+        <i class="m">assert_eq!</i>(<i class="f">get_column_string</i>(<i class="s">&quot;café&quot;</i>, <i class="n">6</i>), <i class="s">&quot;café  &quot;</i>);
+    }
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/main.rs</b><span>add at the top of the file</span></figcaption><pre tabindex="0"><code><i class="k">mod</i> ui;</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test page_helpers</code></figcaption><pre tabindex="0">test ui::pages::page_helpers::tests::width_should_count_characters_not_bytes ... FAILED
+test ui::pages::page_helpers::tests::short_text_should_be_padded ... FAILED
+test ui::pages::page_helpers::tests::very_narrow_columns_should_contain_only_dots ... FAILED
+test ui::pages::page_helpers::tests::long_text_should_end_with_dots ... FAILED
+  not yet implemented
+  not yet implemented
+  not yet implemented
+test result: FAILED. 0 passed; 4 failed; 0 ignored; 0 measured; 13 filtered out</pre></figure>
+<h3 id="green-4">Green</h3>
+<figure class="code"><figcaption><b>src/ui/pages/page_helpers.rs</b><span>replace <code>pub fn get_column_string</code></span></figcaption><pre tabindex="0"><code><i class="k">pub</i> <i class="k">fn</i> <i class="f">get_column_string</i>(text: &amp;str, width: usize) -&gt; <i class="t">String</i> {
+    <i class="k">if</i> text.<i class="f">chars</i>().<i class="f">count</i>() &lt;= width {
+        <i class="m">format!</i>(<i class="s">&quot;{text:&lt;width$}&quot;</i>)
+    } <i class="k">else</i> <i class="k">if</i> width &lt;= <i class="n">3</i> {
+        <i class="s">&quot;.&quot;</i>.<i class="f">repeat</i>(width)
+    } <i class="k">else</i> {
+        text.<i class="f">truncate_ellipse</i>(width - <i class="n">3</i>).<i class="f">to_string</i>()
+    }
+}</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test</code></figcaption><pre tabindex="0">test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<ul><li><code>{text:&lt;width$}</code> means "left-align, padded to the value of the variable <code>width</code>".</li><li><code>truncate_ellipse</code> isn't a method of <code>str</code>. The <code>ellipse</code> crate adds it with an <strong>extension trait</strong>, which is why the <code>use ellipse::Ellipse;</code> line is needed.</li></ul>
+<aside class="differs"><p class="lab">Differs from the original solution</p><p class="ttl">Characters instead of bytes</p><p>The original uses <code>text.len()</code>, which counts UTF-8 bytes. <code>&quot;café&quot;</code> is 4 characters but 5 bytes, so its column would come out one space short. The last test covers this.</p></aside>
+<h2 id="7-draw-pages-and-interpret-input">7. Draw pages and interpret input</h2>
+<p>A page does two things: draw itself, and translate what the user typed into an <code>Action</code>. It never performs the action. Input handling is then a function from text to a value, which you can test with plain assertions.</p>
+<h3 id="red-one-trait-three-pages">Red: one trait, three pages</h3>
+<figure class="code"><figcaption><b>src/models.rs</b><span>add at the top of the file</span></figcaption><pre tabindex="0"><code><i class="a">#[derive(Debug, PartialEq, Eq)]</i>
+<i class="k">pub</i> <i class="k">enum</i> <i class="t">Action</i> {
+    <i class="t">NavigateToEpicDetail</i> { epic_id: u32 },
+    <i class="t">NavigateToStoryDetail</i> { epic_id: u32, story_id: u32 },
+    <i class="t">NavigateToPreviousPage</i>,
+    <i class="t">CreateEpic</i>,
+    <i class="t">UpdateEpicStatus</i> { epic_id: u32 },
+    <i class="t">DeleteEpic</i> { epic_id: u32 },
+    <i class="t">CreateStory</i> { epic_id: u32 },
+    <i class="t">UpdateStoryStatus</i> { story_id: u32 },
+    <i class="t">DeleteStory</i> { epic_id: u32, story_id: u32 },
+    <i class="t">Exit</i>,
+}
+</code></pre></figure>
+<figure class="code"><figcaption><b>src/ui/pages/mod.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> std::any::<i class="t">Any</i>;
+<i class="k">use</i> std::rc::<i class="t">Rc</i>;
+
+<i class="k">use</i> anyhow::{anyhow, <i class="t">Result</i>};
+<i class="k">use</i> itertools::<i class="t">Itertools</i>;
+
+<i class="k">use</i> <i class="k">crate</i>::db::<i class="t">JiraDatabase</i>;
+<i class="k">use</i> <i class="k">crate</i>::models::<i class="t">Action</i>;
+
+<i class="k">mod</i> page_helpers;
+<i class="k">use</i> page_helpers::*;
+
+<i class="k">pub</i> <i class="k">trait</i> <i class="t">Page</i> {
+    <i class="k">fn</i> <i class="f">draw_page</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Result</i>&lt;()&gt;;
+    <i class="k">fn</i> <i class="f">handle_input</i>(&amp;<i class="k">self</i>, input: &amp;str) -&gt; <i class="t">Result</i>&lt;<i class="t">Option</i>&lt;<i class="t">Action</i>&gt;&gt;;
+    <i class="k">fn</i> <i class="f">as_any</i>(&amp;<i class="k">self</i>) -&gt; &amp;<i class="k">dyn</i> <i class="t">Any</i>;
+}
+
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">HomePage</i> {
+    <i class="k">pub</i> db: <i class="t">Rc</i>&lt;<i class="t">JiraDatabase</i>&gt;,
+}
+
+<i class="k">impl</i> <i class="t">Page</i> <i class="k">for</i> <i class="t">HomePage</i> {
+    <i class="k">fn</i> <i class="f">draw_page</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Result</i>&lt;()&gt; {
+        <i class="m">todo!</i>()
+    }
+
+    <i class="k">fn</i> <i class="f">handle_input</i>(&amp;<i class="k">self</i>, input: &amp;str) -&gt; <i class="t">Result</i>&lt;<i class="t">Option</i>&lt;<i class="t">Action</i>&gt;&gt; {
+        <i class="m">todo!</i>()
+    }
+
+    <i class="k">fn</i> <i class="f">as_any</i>(&amp;<i class="k">self</i>) -&gt; &amp;<i class="k">dyn</i> <i class="t">Any</i> {
+        <i class="k">self</i>
+    }
+}
+
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">EpicDetail</i> {
+    <i class="k">pub</i> epic_id: u32,
+    <i class="k">pub</i> db: <i class="t">Rc</i>&lt;<i class="t">JiraDatabase</i>&gt;,
+}
+
+<i class="k">impl</i> <i class="t">Page</i> <i class="k">for</i> <i class="t">EpicDetail</i> {
+    <i class="k">fn</i> <i class="f">draw_page</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Result</i>&lt;()&gt; {
+        <i class="m">todo!</i>()
+    }
+
+    <i class="k">fn</i> <i class="f">handle_input</i>(&amp;<i class="k">self</i>, input: &amp;str) -&gt; <i class="t">Result</i>&lt;<i class="t">Option</i>&lt;<i class="t">Action</i>&gt;&gt; {
+        <i class="m">todo!</i>()
+    }
+
+    <i class="k">fn</i> <i class="f">as_any</i>(&amp;<i class="k">self</i>) -&gt; &amp;<i class="k">dyn</i> <i class="t">Any</i> {
+        <i class="k">self</i>
+    }
+}
+
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">StoryDetail</i> {
+    <i class="k">pub</i> epic_id: u32,
+    <i class="k">pub</i> story_id: u32,
+    <i class="k">pub</i> db: <i class="t">Rc</i>&lt;<i class="t">JiraDatabase</i>&gt;,
+}
+
+<i class="k">impl</i> <i class="t">Page</i> <i class="k">for</i> <i class="t">StoryDetail</i> {
+    <i class="k">fn</i> <i class="f">draw_page</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Result</i>&lt;()&gt; {
+        <i class="m">todo!</i>()
+    }
+
+    <i class="k">fn</i> <i class="f">handle_input</i>(&amp;<i class="k">self</i>, input: &amp;str) -&gt; <i class="t">Result</i>&lt;<i class="t">Option</i>&lt;<i class="t">Action</i>&gt;&gt; {
+        <i class="m">todo!</i>()
+    }
+
+    <i class="k">fn</i> <i class="f">as_any</i>(&amp;<i class="k">self</i>) -&gt; &amp;<i class="k">dyn</i> <i class="t">Any</i> {
+        <i class="k">self</i>
+    }
+}
+
+<i class="a">#[cfg(test)]</i>
+<i class="k">mod</i> tests {
+    <i class="k">use</i> <i class="k">super</i>::*;
+    <i class="k">use</i> <i class="k">crate</i>::db::test_utils::*;
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">home_page_should_draw_and_map_input_to_actions</i>() {
+        <i class="k">let</i> db = <i class="t">Rc</i>::<i class="f">new</i>(<i class="f">mock_jira</i>());
+        <i class="k">let</i> epic_id = db.<i class="f">create_epic</i>(<i class="f">epic</i>()).<i class="f">unwrap</i>();
+        <i class="k">let</i> page = <i class="t">HomePage</i> { db };
+
+        <i class="m">assert!</i>(page.<i class="f">draw_page</i>().<i class="f">is_ok</i>());
+        <i class="m">assert_eq!</i>(page.<i class="f">handle_input</i>(<i class="s">&quot;q&quot;</i>).<i class="f">unwrap</i>(), <i class="t">Some</i>(<i class="t">Action</i>::<i class="t">Exit</i>));
+        <i class="m">assert_eq!</i>(page.<i class="f">handle_input</i>(<i class="s">&quot;c&quot;</i>).<i class="f">unwrap</i>(), <i class="t">Some</i>(<i class="t">Action</i>::<i class="t">CreateEpic</i>));
+        <i class="m">assert_eq!</i>(page.<i class="f">handle_input</i>(<i class="s">&quot;1&quot;</i>).<i class="f">unwrap</i>(), <i class="t">Some</i>(<i class="t">Action</i>::<i class="t">NavigateToEpicDetail</i> { epic_id }));
+        <i class="k">for</i> junk <i class="k">in</i> [<i class="s">&quot;&quot;</i>, <i class="s">&quot;999&quot;</i>, <i class="s">&quot;j983f2j&quot;</i>, <i class="s">&quot;q983f2j&quot;</i>, <i class="s">&quot;q\n&quot;</i>] {
+            <i class="m">assert_eq!</i>(page.<i class="f">handle_input</i>(junk).<i class="f">unwrap</i>(), <i class="t">None</i>, <i class="s">&quot;input {junk:?}&quot;</i>);
+        }
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">epic_page_should_draw_and_map_input_to_actions</i>() {
+        <i class="k">let</i> db = <i class="t">Rc</i>::<i class="f">new</i>(<i class="f">mock_jira</i>());
+        <i class="k">let</i> epic_id = db.<i class="f">create_epic</i>(<i class="f">epic</i>()).<i class="f">unwrap</i>();
+        <i class="k">let</i> story_id = db.<i class="f">create_story</i>(<i class="f">story</i>(), epic_id).<i class="f">unwrap</i>();
+        <i class="k">let</i> page = <i class="t">EpicDetail</i> { epic_id, db };
+
+        <i class="m">assert!</i>(page.<i class="f">draw_page</i>().<i class="f">is_ok</i>());
+        <i class="m">assert_eq!</i>(page.<i class="f">handle_input</i>(<i class="s">&quot;p&quot;</i>).<i class="f">unwrap</i>(), <i class="t">Some</i>(<i class="t">Action</i>::<i class="t">NavigateToPreviousPage</i>));
+        <i class="m">assert_eq!</i>(page.<i class="f">handle_input</i>(<i class="s">&quot;u&quot;</i>).<i class="f">unwrap</i>(), <i class="t">Some</i>(<i class="t">Action</i>::<i class="t">UpdateEpicStatus</i> { epic_id }));
+        <i class="m">assert_eq!</i>(page.<i class="f">handle_input</i>(<i class="s">&quot;d&quot;</i>).<i class="f">unwrap</i>(), <i class="t">Some</i>(<i class="t">Action</i>::<i class="t">DeleteEpic</i> { epic_id }));
+        <i class="m">assert_eq!</i>(page.<i class="f">handle_input</i>(<i class="s">&quot;c&quot;</i>).<i class="f">unwrap</i>(), <i class="t">Some</i>(<i class="t">Action</i>::<i class="t">CreateStory</i> { epic_id }));
+        <i class="m">assert_eq!</i>(
+            page.<i class="f">handle_input</i>(<i class="s">&quot;2&quot;</i>).<i class="f">unwrap</i>(),
+            <i class="t">Some</i>(<i class="t">Action</i>::<i class="t">NavigateToStoryDetail</i> { epic_id, story_id })
+        );
+        <i class="k">for</i> junk <i class="k">in</i> [<i class="s">&quot;&quot;</i>, <i class="s">&quot;999&quot;</i>, <i class="s">&quot;p983f2j&quot;</i>, <i class="s">&quot;p\n&quot;</i>] {
+            <i class="m">assert_eq!</i>(page.<i class="f">handle_input</i>(junk).<i class="f">unwrap</i>(), <i class="t">None</i>, <i class="s">&quot;input {junk:?}&quot;</i>);
+        }
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">story_page_should_draw_and_map_input_to_actions</i>() {
+        <i class="k">let</i> db = <i class="t">Rc</i>::<i class="f">new</i>(<i class="f">mock_jira</i>());
+        <i class="k">let</i> epic_id = db.<i class="f">create_epic</i>(<i class="f">epic</i>()).<i class="f">unwrap</i>();
+        <i class="k">let</i> story_id = db.<i class="f">create_story</i>(<i class="f">story</i>(), epic_id).<i class="f">unwrap</i>();
+        <i class="k">let</i> page = <i class="t">StoryDetail</i> { epic_id, story_id, db };
+
+        <i class="m">assert!</i>(page.<i class="f">draw_page</i>().<i class="f">is_ok</i>());
+        <i class="m">assert_eq!</i>(page.<i class="f">handle_input</i>(<i class="s">&quot;p&quot;</i>).<i class="f">unwrap</i>(), <i class="t">Some</i>(<i class="t">Action</i>::<i class="t">NavigateToPreviousPage</i>));
+        <i class="m">assert_eq!</i>(page.<i class="f">handle_input</i>(<i class="s">&quot;u&quot;</i>).<i class="f">unwrap</i>(), <i class="t">Some</i>(<i class="t">Action</i>::<i class="t">UpdateStoryStatus</i> { story_id }));
+        <i class="m">assert_eq!</i>(page.<i class="f">handle_input</i>(<i class="s">&quot;d&quot;</i>).<i class="f">unwrap</i>(), <i class="t">Some</i>(<i class="t">Action</i>::<i class="t">DeleteStory</i> { epic_id, story_id }));
+        <i class="k">for</i> junk <i class="k">in</i> [<i class="s">&quot;&quot;</i>, <i class="s">&quot;1&quot;</i>, <i class="s">&quot;p983f2j&quot;</i>, <i class="s">&quot;p\n&quot;</i>] {
+            <i class="m">assert_eq!</i>(page.<i class="f">handle_input</i>(junk).<i class="f">unwrap</i>(), <i class="t">None</i>, <i class="s">&quot;input {junk:?}&quot;</i>);
+        }
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">drawing_a_missing_item_should_fail</i>() {
+        <i class="k">let</i> db = <i class="t">Rc</i>::<i class="f">new</i>(<i class="f">mock_jira</i>());
+        <i class="m">assert!</i>(<i class="t">EpicDetail</i> { epic_id: <i class="n">999</i>, db: <i class="t">Rc</i>::<i class="f">clone</i>(&amp;db) }.<i class="f">draw_page</i>().<i class="f">is_err</i>());
+        <i class="m">assert!</i>(<i class="t">StoryDetail</i> { epic_id: <i class="n">1</i>, story_id: <i class="n">999</i>, db }.<i class="f">draw_page</i>().<i class="f">is_err</i>());
+    }
+}</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test pages::tests</code></figcaption><pre tabindex="0">test ui::pages::tests::drawing_a_missing_item_should_fail ... FAILED
+test ui::pages::tests::epic_page_should_draw_and_map_input_to_actions ... FAILED
+test ui::pages::tests::home_page_should_draw_and_map_input_to_actions ... FAILED
+test ui::pages::tests::story_page_should_draw_and_map_input_to_actions ... FAILED
+  not yet implemented
+  not yet implemented
+  not yet implemented
+test result: FAILED. 0 passed; 4 failed; 0 ignored; 0 measured; 17 filtered out</pre></figure>
+<p>Reading the return type <code>Result&lt;Option&lt;Action&gt;&gt;</code> from the outside in: the database read may fail (<code>Err</code>), the input may mean nothing (<code>Ok(None)</code>), or it may mean something (<code>Ok(Some(action))</code>). That is three outcomes, and the type forces every caller to deal with each.</p>
+<aside class="theory"><p class="lab">Theory</p><p class="ttl">Sharing with <code>Rc</code></p><p>Every page and the navigator need the same database. Ownership in Rust is normally single, so <code>Rc&lt;T&gt;</code> (reference counted) steps in: <code>Rc::clone</code> copies a pointer and adds one to a counter, and the value is dropped when the counter hits zero. It gives shared, <em>read-only</em> access, which is enough because <code>JiraDatabase</code> methods take <code>&amp;self</code>. <code>Rc</code> isn't thread-safe. In the next tutorial a web server needs its thread-safe cousin, <code>Arc</code>.</p></aside>
+<h3 id="green-the-home-page">Green: the home page</h3>
+<figure class="code"><figcaption><b>src/ui/pages/mod.rs</b><span>replace <code>impl Page for HomePage</code></span></figcaption><pre tabindex="0"><code><i class="k">impl</i> <i class="t">Page</i> <i class="k">for</i> <i class="t">HomePage</i> {
+    <i class="k">fn</i> <i class="f">draw_page</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Result</i>&lt;()&gt; {
+        <i class="m">println!</i>(<i class="s">&quot;----------------------------- EPICS -----------------------------&quot;</i>);
+        <i class="m">println!</i>(<i class="s">&quot;     id     |               name               |      status      &quot;</i>);
+
+        <i class="k">let</i> epics = <i class="k">self</i>.db.<i class="f">read_db</i>()?.epics;
+
+        <i class="k">for</i> id <i class="k">in</i> epics.<i class="f">keys</i>().<i class="f">sorted</i>() {
+            <i class="k">let</i> epic = &amp;epics[id];
+            <i class="k">let</i> id_col = <i class="f">get_column_string</i>(&amp;id.<i class="f">to_string</i>(), <i class="n">11</i>);
+            <i class="k">let</i> name_col = <i class="f">get_column_string</i>(&amp;epic.name, <i class="n">32</i>);
+            <i class="k">let</i> status_col = <i class="f">get_column_string</i>(&amp;epic.status.<i class="f">to_string</i>(), <i class="n">17</i>);
+            <i class="m">println!</i>(<i class="s">&quot;{id_col} | {name_col} | {status_col}&quot;</i>);
+        }
+
+        <i class="m">println!</i>(<i class="s">&quot;\n&quot;</i>);
+        <i class="m">println!</i>(<i class="s">&quot;[q] quit | [c] create epic | [:id:] navigate to epic&quot;</i>);
+        <i class="t">Ok</i>(())
+    }
+
+    <i class="k">fn</i> <i class="f">handle_input</i>(&amp;<i class="k">self</i>, input: &amp;str) -&gt; <i class="t">Result</i>&lt;<i class="t">Option</i>&lt;<i class="t">Action</i>&gt;&gt; {
+        <i class="k">let</i> epics = <i class="k">self</i>.db.<i class="f">read_db</i>()?.epics;
+
+        <i class="t">Ok</i>(<i class="k">match</i> input {
+            <i class="s">&quot;q&quot;</i> =&gt; <i class="t">Some</i>(<i class="t">Action</i>::<i class="t">Exit</i>),
+            <i class="s">&quot;c&quot;</i> =&gt; <i class="t">Some</i>(<i class="t">Action</i>::<i class="t">CreateEpic</i>),
+            input =&gt; input
+                .parse::&lt;u32&gt;()
+                .<i class="f">ok</i>()
+                .<i class="f">filter</i>(|id| epics.<i class="f">contains_key</i>(id))
+                .<i class="f">map</i>(|epic_id| <i class="t">Action</i>::<i class="t">NavigateToEpicDetail</i> { epic_id }),
+        })
+    }
+
+    <i class="k">fn</i> <i class="f">as_any</i>(&amp;<i class="k">self</i>) -&gt; &amp;<i class="k">dyn</i> <i class="t">Any</i> {
+        <i class="k">self</i>
+    }
+}</code></pre></figure>
+<p><code>HashMap</code> iterates in an unpredictable order, so <code>.sorted()</code> keeps the rows from jumping around between redraws.</p>
+<h3 id="green-the-detail-pages">Green: the detail pages</h3>
+<figure class="code"><figcaption><b>src/ui/pages/mod.rs</b><span>replace <code>impl Page for EpicDetail</code></span></figcaption><pre tabindex="0"><code><i class="k">impl</i> <i class="t">Page</i> <i class="k">for</i> <i class="t">EpicDetail</i> {
+    <i class="k">fn</i> <i class="f">draw_page</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Result</i>&lt;()&gt; {
+        <i class="k">let</i> state = <i class="k">self</i>.db.<i class="f">read_db</i>()?;
+        <i class="k">let</i> epic = state.epics.<i class="f">get</i>(&amp;<i class="k">self</i>.epic_id).<i class="f">ok_or_else</i>(|| <i class="m">anyhow!</i>(<i class="s">&quot;could not find epic!&quot;</i>))?;
+
+        <i class="m">println!</i>(<i class="s">&quot;------------------------------ EPIC ------------------------------&quot;</i>);
+        <i class="m">println!</i>(<i class="s">&quot;  id  |     name     |         description         |    status    &quot;</i>);
+        <i class="k">let</i> id_col = <i class="f">get_column_string</i>(&amp;<i class="k">self</i>.epic_id.<i class="f">to_string</i>(), <i class="n">5</i>);
+        <i class="k">let</i> name_col = <i class="f">get_column_string</i>(&amp;epic.name, <i class="n">12</i>);
+        <i class="k">let</i> desc_col = <i class="f">get_column_string</i>(&amp;epic.description, <i class="n">27</i>);
+        <i class="k">let</i> status_col = <i class="f">get_column_string</i>(&amp;epic.status.<i class="f">to_string</i>(), <i class="n">13</i>);
+        <i class="m">println!</i>(<i class="s">&quot;{id_col} | {name_col} | {desc_col} | {status_col}\n&quot;</i>);
+
+        <i class="m">println!</i>(<i class="s">&quot;---------------------------- STORIES ----------------------------&quot;</i>);
+        <i class="m">println!</i>(<i class="s">&quot;     id     |               name               |      status      &quot;</i>);
+        <i class="k">for</i> id <i class="k">in</i> epic.stories.<i class="f">iter</i>().<i class="f">sorted</i>() {
+            <i class="k">let</i> story = &amp;state.stories[id];
+            <i class="k">let</i> id_col = <i class="f">get_column_string</i>(&amp;id.<i class="f">to_string</i>(), <i class="n">11</i>);
+            <i class="k">let</i> name_col = <i class="f">get_column_string</i>(&amp;story.name, <i class="n">32</i>);
+            <i class="k">let</i> status_col = <i class="f">get_column_string</i>(&amp;story.status.<i class="f">to_string</i>(), <i class="n">17</i>);
+            <i class="m">println!</i>(<i class="s">&quot;{id_col} | {name_col} | {status_col}&quot;</i>);
+        }
+
+        <i class="m">println!</i>(<i class="s">&quot;\n&quot;</i>);
+        <i class="m">println!</i>(<i class="s">&quot;[p] previous | [u] update epic | [d] delete epic | [c] create story | [:id:] navigate to story&quot;</i>);
+        <i class="t">Ok</i>(())
+    }
+
+    <i class="k">fn</i> <i class="f">handle_input</i>(&amp;<i class="k">self</i>, input: &amp;str) -&gt; <i class="t">Result</i>&lt;<i class="t">Option</i>&lt;<i class="t">Action</i>&gt;&gt; {
+        <i class="k">let</i> stories = <i class="k">self</i>.db.<i class="f">read_db</i>()?.stories;
+        <i class="k">let</i> epic_id = <i class="k">self</i>.epic_id;
+
+        <i class="t">Ok</i>(<i class="k">match</i> input {
+            <i class="s">&quot;p&quot;</i> =&gt; <i class="t">Some</i>(<i class="t">Action</i>::<i class="t">NavigateToPreviousPage</i>),
+            <i class="s">&quot;u&quot;</i> =&gt; <i class="t">Some</i>(<i class="t">Action</i>::<i class="t">UpdateEpicStatus</i> { epic_id }),
+            <i class="s">&quot;d&quot;</i> =&gt; <i class="t">Some</i>(<i class="t">Action</i>::<i class="t">DeleteEpic</i> { epic_id }),
+            <i class="s">&quot;c&quot;</i> =&gt; <i class="t">Some</i>(<i class="t">Action</i>::<i class="t">CreateStory</i> { epic_id }),
+            input =&gt; input
+                .parse::&lt;u32&gt;()
+                .<i class="f">ok</i>()
+                .<i class="f">filter</i>(|id| stories.<i class="f">contains_key</i>(id))
+                .<i class="f">map</i>(|story_id| <i class="t">Action</i>::<i class="t">NavigateToStoryDetail</i> { epic_id, story_id }),
+        })
+    }
+
+    <i class="k">fn</i> <i class="f">as_any</i>(&amp;<i class="k">self</i>) -&gt; &amp;<i class="k">dyn</i> <i class="t">Any</i> {
+        <i class="k">self</i>
+    }
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/ui/pages/mod.rs</b><span>replace <code>impl Page for StoryDetail</code></span></figcaption><pre tabindex="0"><code><i class="k">impl</i> <i class="t">Page</i> <i class="k">for</i> <i class="t">StoryDetail</i> {
+    <i class="k">fn</i> <i class="f">draw_page</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Result</i>&lt;()&gt; {
+        <i class="k">let</i> state = <i class="k">self</i>.db.<i class="f">read_db</i>()?;
+        <i class="k">let</i> story = state.stories.<i class="f">get</i>(&amp;<i class="k">self</i>.story_id).<i class="f">ok_or_else</i>(|| <i class="m">anyhow!</i>(<i class="s">&quot;could not find story!&quot;</i>))?;
+
+        <i class="m">println!</i>(<i class="s">&quot;------------------------------ STORY ------------------------------&quot;</i>);
+        <i class="m">println!</i>(<i class="s">&quot;  id  |     name     |         description         |    status    &quot;</i>);
+        <i class="k">let</i> id_col = <i class="f">get_column_string</i>(&amp;<i class="k">self</i>.story_id.<i class="f">to_string</i>(), <i class="n">5</i>);
+        <i class="k">let</i> name_col = <i class="f">get_column_string</i>(&amp;story.name, <i class="n">12</i>);
+        <i class="k">let</i> desc_col = <i class="f">get_column_string</i>(&amp;story.description, <i class="n">27</i>);
+        <i class="k">let</i> status_col = <i class="f">get_column_string</i>(&amp;story.status.<i class="f">to_string</i>(), <i class="n">13</i>);
+        <i class="m">println!</i>(<i class="s">&quot;{id_col} | {name_col} | {desc_col} | {status_col}&quot;</i>);
+
+        <i class="m">println!</i>(<i class="s">&quot;\n&quot;</i>);
+        <i class="m">println!</i>(<i class="s">&quot;[p] previous | [u] update story | [d] delete story&quot;</i>);
+        <i class="t">Ok</i>(())
+    }
+
+    <i class="k">fn</i> <i class="f">handle_input</i>(&amp;<i class="k">self</i>, input: &amp;str) -&gt; <i class="t">Result</i>&lt;<i class="t">Option</i>&lt;<i class="t">Action</i>&gt;&gt; {
+        <i class="k">let</i> <i class="k">Self</i> { epic_id, story_id, .. } = *<i class="k">self</i>;
+
+        <i class="t">Ok</i>(<i class="k">match</i> input {
+            <i class="s">&quot;p&quot;</i> =&gt; <i class="t">Some</i>(<i class="t">Action</i>::<i class="t">NavigateToPreviousPage</i>),
+            <i class="s">&quot;u&quot;</i> =&gt; <i class="t">Some</i>(<i class="t">Action</i>::<i class="t">UpdateStoryStatus</i> { story_id }),
+            <i class="s">&quot;d&quot;</i> =&gt; <i class="t">Some</i>(<i class="t">Action</i>::<i class="t">DeleteStory</i> { epic_id, story_id }),
+            _ =&gt; <i class="t">None</i>,
+        })
+    }
+
+    <i class="k">fn</i> <i class="f">as_any</i>(&amp;<i class="k">self</i>) -&gt; &amp;<i class="k">dyn</i> <i class="t">Any</i> {
+        <i class="k">self</i>
+    }
+}</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test</code></figcaption><pre tabindex="0">test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<p>These tests prove the pages draw without an error. They don't check the exact text, which would break on every cosmetic change.</p>
+<h2 id="8-ask-the-user-questions">8. Ask the user questions</h2>
+<p>Creating an epic needs a name and a description. Reading from the keyboard is awkward to test, so keep that part very thin and move the decisions into pure functions.</p>
+<h3 id="red-test-the-decisions">Red: test the decisions</h3>
+<figure class="code"><figcaption><b>src/io_utils.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> std::io;
+
+<i class="k">pub</i> <i class="k">fn</i> <i class="f">get_user_input</i>() -&gt; <i class="t">String</i> {
+    <i class="k">let</i> <i class="k">mut</i> user_input = <i class="t">String</i>::<i class="f">new</i>();
+    io::<i class="f">stdin</i>().<i class="f">read_line</i>(&amp;<i class="k">mut</i> user_input).<i class="f">unwrap</i>();
+    user_input
+}
+
+<i class="k">pub</i> <i class="k">fn</i> <i class="f">wait_for_key_press</i>() {
+    io::<i class="f">stdin</i>().<i class="f">read_line</i>(&amp;<i class="k">mut</i> <i class="t">String</i>::<i class="f">new</i>()).<i class="f">unwrap</i>();
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/ui/prompts.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> <i class="k">crate</i>::{
+    io_utils::get_user_input,
+    models::{<i class="t">Epic</i>, <i class="t">Status</i>, <i class="t">Story</i>},
+};
+
+<i class="k">fn</i> <i class="f">parse_status</i>(input: &amp;str) -&gt; <i class="t">Option</i>&lt;<i class="t">Status</i>&gt; {
+    <i class="m">todo!</i>()
+}
+
+<i class="k">fn</i> <i class="f">is_yes</i>(input: &amp;str) -&gt; bool {
+    <i class="m">todo!</i>()
+}
+
+<i class="a">#[cfg(test)]</i>
+<i class="k">mod</i> tests {
+    <i class="k">use</i> <i class="k">super</i>::*;
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">status_should_be_chosen_by_number</i>() {
+        <i class="m">assert_eq!</i>(<i class="f">parse_status</i>(<i class="s">&quot;1\n&quot;</i>), <i class="t">Some</i>(<i class="t">Status</i>::<i class="t">Open</i>));
+        <i class="m">assert_eq!</i>(<i class="f">parse_status</i>(<i class="s">&quot;2&quot;</i>), <i class="t">Some</i>(<i class="t">Status</i>::<i class="t">InProgress</i>));
+        <i class="m">assert_eq!</i>(<i class="f">parse_status</i>(<i class="s">&quot;3&quot;</i>), <i class="t">Some</i>(<i class="t">Status</i>::<i class="t">Resolved</i>));
+        <i class="m">assert_eq!</i>(<i class="f">parse_status</i>(<i class="s">&quot;4&quot;</i>), <i class="t">Some</i>(<i class="t">Status</i>::<i class="t">Closed</i>));
+        <i class="m">assert_eq!</i>(<i class="f">parse_status</i>(<i class="s">&quot;5&quot;</i>), <i class="t">None</i>);
+        <i class="m">assert_eq!</i>(<i class="f">parse_status</i>(<i class="s">&quot;open&quot;</i>), <i class="t">None</i>);
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">only_a_capital_y_should_confirm_a_delete</i>() {
+        <i class="m">assert!</i>(<i class="f">is_yes</i>(<i class="s">&quot;Y\n&quot;</i>));
+        <i class="m">assert!</i>(!<i class="f">is_yes</i>(<i class="s">&quot;y&quot;</i>));
+        <i class="m">assert!</i>(!<i class="f">is_yes</i>(<i class="s">&quot;&quot;</i>));
+        <i class="m">assert!</i>(!<i class="f">is_yes</i>(<i class="s">&quot;Yes&quot;</i>));
+    }
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/ui/mod.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">mod</i> pages;
+<i class="k">mod</i> prompts;
+
+<i class="k">pub</i> <i class="k">use</i> pages::*;
+<i class="k">pub</i> <i class="k">use</i> prompts::*;</code></pre></figure>
+<figure class="code"><figcaption><b>src/main.rs</b><span>add at the top of the file</span></figcaption><pre tabindex="0"><code><i class="k">mod</i> io_utils;</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test prompts</code></figcaption><pre tabindex="0">test ui::prompts::tests::only_a_capital_y_should_confirm_a_delete ... FAILED
+test ui::prompts::tests::status_should_be_chosen_by_number ... FAILED
+  not yet implemented
+  not yet implemented
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 21 filtered out</pre></figure>
+<h3 id="green-decisions-then-the-thin-shell">Green: decisions, then the thin shell</h3>
+<figure class="code"><figcaption><b>src/ui/prompts.rs</b><span>replace <code>fn parse_status</code></span></figcaption><pre tabindex="0"><code><i class="k">pub</i> <i class="k">struct</i> <i class="t">Prompts</i> {
+    <i class="k">pub</i> create_epic: <i class="t">Box</i>&lt;<i class="k">dyn</i> <i class="t">Fn</i>() -&gt; <i class="t">Epic</i>&gt;,
+    <i class="k">pub</i> create_story: <i class="t">Box</i>&lt;<i class="k">dyn</i> <i class="t">Fn</i>() -&gt; <i class="t">Story</i>&gt;,
+    <i class="k">pub</i> delete_epic: <i class="t">Box</i>&lt;<i class="k">dyn</i> <i class="t">Fn</i>() -&gt; bool&gt;,
+    <i class="k">pub</i> delete_story: <i class="t">Box</i>&lt;<i class="k">dyn</i> <i class="t">Fn</i>() -&gt; bool&gt;,
+    <i class="k">pub</i> update_status: <i class="t">Box</i>&lt;<i class="k">dyn</i> <i class="t">Fn</i>() -&gt; <i class="t">Option</i>&lt;<i class="t">Status</i>&gt;&gt;,
+}
+
+<i class="k">impl</i> <i class="t">Prompts</i> {
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">new</i>() -&gt; <i class="k">Self</i> {
+        <i class="k">Self</i> {
+            create_epic: <i class="t">Box</i>::<i class="f">new</i>(|| {
+                <i class="k">let</i> (name, description) = <i class="f">ask_name_and_description</i>(<i class="s">&quot;Epic&quot;</i>);
+                <i class="t">Epic</i>::<i class="f">new</i>(name, description)
+            }),
+            create_story: <i class="t">Box</i>::<i class="f">new</i>(|| {
+                <i class="k">let</i> (name, description) = <i class="f">ask_name_and_description</i>(<i class="s">&quot;Story&quot;</i>);
+                <i class="t">Story</i>::<i class="f">new</i>(name, description)
+            }),
+            delete_epic: <i class="t">Box</i>::<i class="f">new</i>(|| {
+                <i class="f">is_yes</i>(&amp;<i class="f">ask</i>(<i class="s">&quot;Are you sure you want to delete this epic? All stories in this epic will also be deleted [Y/n]: &quot;</i>))
+            }),
+            delete_story: <i class="t">Box</i>::<i class="f">new</i>(|| {
+                <i class="f">is_yes</i>(&amp;<i class="f">ask</i>(<i class="s">&quot;Are you sure you want to delete this story? [Y/n]: &quot;</i>))
+            }),
+            update_status: <i class="t">Box</i>::<i class="f">new</i>(|| {
+                <i class="f">parse_status</i>(&amp;<i class="f">ask</i>(<i class="s">&quot;New Status (1 - OPEN, 2 - IN-PROGRESS, 3 - RESOLVED, 4 - CLOSED): &quot;</i>))
+            }),
+        }
+    }
+}
+
+<i class="k">fn</i> <i class="f">ask</i>(question: &amp;str) -&gt; <i class="t">String</i> {
+    <i class="m">println!</i>(<i class="s">&quot;----------------------------&quot;</i>);
+    <i class="m">println!</i>(<i class="s">&quot;{question}&quot;</i>);
+    <i class="f">get_user_input</i>()
+}
+
+<i class="k">fn</i> <i class="f">ask_name_and_description</i>(kind: &amp;str) -&gt; (<i class="t">String</i>, <i class="t">String</i>) {
+    <i class="k">let</i> name = <i class="f">ask</i>(&amp;<i class="m">format!</i>(<i class="s">&quot;{kind} Name: &quot;</i>));
+    <i class="m">println!</i>(<i class="s">&quot;{kind} Description: &quot;</i>);
+    <i class="k">let</i> description = <i class="f">get_user_input</i>();
+    (name.<i class="f">trim</i>().<i class="f">to_owned</i>(), description.<i class="f">trim</i>().<i class="f">to_owned</i>())
+}
+
+<i class="k">fn</i> <i class="f">parse_status</i>(input: &amp;str) -&gt; <i class="t">Option</i>&lt;<i class="t">Status</i>&gt; {
+    <i class="k">match</i> input.<i class="f">trim</i>() {
+        <i class="s">&quot;1&quot;</i> =&gt; <i class="t">Some</i>(<i class="t">Status</i>::<i class="t">Open</i>),
+        <i class="s">&quot;2&quot;</i> =&gt; <i class="t">Some</i>(<i class="t">Status</i>::<i class="t">InProgress</i>),
+        <i class="s">&quot;3&quot;</i> =&gt; <i class="t">Some</i>(<i class="t">Status</i>::<i class="t">Resolved</i>),
+        <i class="s">&quot;4&quot;</i> =&gt; <i class="t">Some</i>(<i class="t">Status</i>::<i class="t">Closed</i>),
+        _ =&gt; <i class="t">None</i>,
+    }
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/ui/prompts.rs</b><span>replace <code>fn is_yes</code></span></figcaption><pre tabindex="0"><code><i class="k">fn</i> <i class="f">is_yes</i>(input: &amp;str) -&gt; bool {
+    input.<i class="f">trim</i>() == <i class="s">&quot;Y&quot;</i>
+}</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test</code></figcaption><pre tabindex="0">test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<aside class="theory"><p class="lab">Theory</p><p class="ttl">Closures as replaceable parts</p><p>Each field of <code>Prompts</code> is a <code>Box&lt;dyn Fn() -&gt; T&gt;</code>: any callable with no arguments that returns <code>T</code>. The real ones read the keyboard. In the next part, tests put in closures that return fixed answers. This is dependency injection with functions instead of a trait, which is handy when each dependency is a single call.</p></aside>
+<h2 id="9-navigate-between-pages">9. Navigate between pages</h2>
+<p>The navigator keeps a <strong>stack</strong> of pages. Opening a page pushes, going back pops, and an empty stack means the program is finished.</p>
+<h3 id="red-3">Red</h3>
+<figure class="code"><figcaption><b>src/navigator.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> std::rc::<i class="t">Rc</i>;
+
+<i class="k">use</i> anyhow::{<i class="t">Context</i>, <i class="t">Result</i>};
+
+<i class="k">use</i> <i class="k">crate</i>::{
+    db::<i class="t">JiraDatabase</i>,
+    models::<i class="t">Action</i>,
+    ui::{<i class="t">EpicDetail</i>, <i class="t">HomePage</i>, <i class="t">Page</i>, <i class="t">Prompts</i>, <i class="t">StoryDetail</i>},
+};
+
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">Navigator</i> {
+    pages: <i class="t">Vec</i>&lt;<i class="t">Box</i>&lt;<i class="k">dyn</i> <i class="t">Page</i>&gt;&gt;,
+    prompts: <i class="t">Prompts</i>,
+    db: <i class="t">Rc</i>&lt;<i class="t">JiraDatabase</i>&gt;,
+}
+
+<i class="k">impl</i> <i class="t">Navigator</i> {
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">new</i>(db: <i class="t">Rc</i>&lt;<i class="t">JiraDatabase</i>&gt;) -&gt; <i class="k">Self</i> {
+        <i class="k">Self</i> {
+            pages: <i class="m">vec!</i>[<i class="t">Box</i>::<i class="f">new</i>(<i class="t">HomePage</i> { db: <i class="t">Rc</i>::<i class="f">clone</i>(&amp;db) })],
+            prompts: <i class="t">Prompts</i>::<i class="f">new</i>(),
+            db,
+        }
+    }
+
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">get_current_page</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Option</i>&lt;&amp;<i class="k">dyn</i> <i class="t">Page</i>&gt; {
+        <i class="k">self</i>.pages.<i class="f">last</i>().<i class="f">map</i>(|page| page.<i class="f">as_ref</i>())
+    }
+
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">handle_action</i>(&amp;<i class="k">mut</i> <i class="k">self</i>, action: <i class="t">Action</i>) -&gt; <i class="t">Result</i>&lt;()&gt; {
+        <i class="m">todo!</i>()
+    }
+}
+
+<i class="a">#[cfg(test)]</i>
+<i class="k">mod</i> tests {
+    <i class="k">use</i> <i class="k">super</i>::*;
+    <i class="k">use</i> <i class="k">crate</i>::{db::test_utils::*, models::<i class="t">Status</i>};
+
+    <i class="k">fn</i> is_on&lt;<i class="t">P</i>: <i class="t">Page</i> + <i class="l">&#x27;static</i>&gt;(nav: &amp;<i class="t">Navigator</i>) -&gt; bool {
+        nav.<i class="f">get_current_page</i>().<i class="f">unwrap</i>().<i class="f">as_any</i>().is::&lt;<i class="t">P</i>&gt;()
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">should_start_on_the_home_page</i>() {
+        <i class="k">let</i> nav = <i class="t">Navigator</i>::<i class="f">new</i>(<i class="t">Rc</i>::<i class="f">new</i>(<i class="f">mock_jira</i>()));
+        <i class="m">assert_eq!</i>(nav.pages.<i class="f">len</i>(), <i class="n">1</i>);
+        <i class="m">assert!</i>(is_on::&lt;<i class="t">HomePage</i>&gt;(&amp;nav));
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">should_push_and_pop_pages</i>() {
+        <i class="k">let</i> <i class="k">mut</i> nav = <i class="t">Navigator</i>::<i class="f">new</i>(<i class="t">Rc</i>::<i class="f">new</i>(<i class="f">mock_jira</i>()));
+
+        nav.<i class="f">handle_action</i>(<i class="t">Action</i>::<i class="t">NavigateToEpicDetail</i> { epic_id: <i class="n">1</i> }).<i class="f">unwrap</i>();
+        <i class="m">assert!</i>(is_on::&lt;<i class="t">EpicDetail</i>&gt;(&amp;nav));
+        nav.<i class="f">handle_action</i>(<i class="t">Action</i>::<i class="t">NavigateToStoryDetail</i> { epic_id: <i class="n">1</i>, story_id: <i class="n">2</i> }).<i class="f">unwrap</i>();
+        <i class="m">assert!</i>(is_on::&lt;<i class="t">StoryDetail</i>&gt;(&amp;nav));
+
+        nav.<i class="f">handle_action</i>(<i class="t">Action</i>::<i class="t">NavigateToPreviousPage</i>).<i class="f">unwrap</i>();
+        <i class="m">assert!</i>(is_on::&lt;<i class="t">EpicDetail</i>&gt;(&amp;nav));
+        nav.<i class="f">handle_action</i>(<i class="t">Action</i>::<i class="t">NavigateToPreviousPage</i>).<i class="f">unwrap</i>();
+        nav.<i class="f">handle_action</i>(<i class="t">Action</i>::<i class="t">NavigateToPreviousPage</i>).<i class="f">unwrap</i>();
+        <i class="m">assert!</i>(nav.<i class="f">get_current_page</i>().<i class="f">is_none</i>());
+        nav.<i class="f">handle_action</i>(<i class="t">Action</i>::<i class="t">NavigateToPreviousPage</i>).<i class="f">unwrap</i>();
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">exit_should_clear_every_page</i>() {
+        <i class="k">let</i> <i class="k">mut</i> nav = <i class="t">Navigator</i>::<i class="f">new</i>(<i class="t">Rc</i>::<i class="f">new</i>(<i class="f">mock_jira</i>()));
+        nav.<i class="f">handle_action</i>(<i class="t">Action</i>::<i class="t">NavigateToEpicDetail</i> { epic_id: <i class="n">1</i> }).<i class="f">unwrap</i>();
+        nav.<i class="f">handle_action</i>(<i class="t">Action</i>::<i class="t">Exit</i>).<i class="f">unwrap</i>();
+        <i class="m">assert!</i>(nav.<i class="f">get_current_page</i>().<i class="f">is_none</i>());
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">should_create_and_update_items_from_prompts</i>() {
+        <i class="k">let</i> db = <i class="t">Rc</i>::<i class="f">new</i>(<i class="f">mock_jira</i>());
+        <i class="k">let</i> <i class="k">mut</i> nav = <i class="t">Navigator</i>::<i class="f">new</i>(<i class="t">Rc</i>::<i class="f">clone</i>(&amp;db));
+        nav.prompts.create_epic = <i class="t">Box</i>::<i class="f">new</i>(epic);
+        nav.prompts.create_story = <i class="t">Box</i>::<i class="f">new</i>(story);
+        nav.prompts.update_status = <i class="t">Box</i>::<i class="f">new</i>(|| <i class="t">Some</i>(<i class="t">Status</i>::<i class="t">InProgress</i>));
+
+        nav.<i class="f">handle_action</i>(<i class="t">Action</i>::<i class="t">CreateEpic</i>).<i class="f">unwrap</i>();
+        nav.<i class="f">handle_action</i>(<i class="t">Action</i>::<i class="t">CreateStory</i> { epic_id: <i class="n">1</i> }).<i class="f">unwrap</i>();
+        nav.<i class="f">handle_action</i>(<i class="t">Action</i>::<i class="t">UpdateEpicStatus</i> { epic_id: <i class="n">1</i> }).<i class="f">unwrap</i>();
+        nav.<i class="f">handle_action</i>(<i class="t">Action</i>::<i class="t">UpdateStoryStatus</i> { story_id: <i class="n">2</i> }).<i class="f">unwrap</i>();
+
+        <i class="k">let</i> state = db.<i class="f">read_db</i>().<i class="f">unwrap</i>();
+        <i class="m">assert_eq!</i>(state.epics[&amp;<i class="n">1</i>].name, <i class="s">&quot;epic&quot;</i>);
+        <i class="m">assert_eq!</i>(state.epics[&amp;<i class="n">1</i>].status, <i class="t">Status</i>::<i class="t">InProgress</i>);
+        <i class="m">assert_eq!</i>(state.stories[&amp;<i class="n">2</i>].status, <i class="t">Status</i>::<i class="t">InProgress</i>);
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">delete_should_ask_first_and_then_leave_the_page</i>() {
+        <i class="k">let</i> db = <i class="t">Rc</i>::<i class="f">new</i>(<i class="f">mock_jira</i>());
+        <i class="k">let</i> epic_id = db.<i class="f">create_epic</i>(<i class="f">epic</i>()).<i class="f">unwrap</i>();
+        <i class="k">let</i> <i class="k">mut</i> nav = <i class="t">Navigator</i>::<i class="f">new</i>(<i class="t">Rc</i>::<i class="f">clone</i>(&amp;db));
+        nav.<i class="f">handle_action</i>(<i class="t">Action</i>::<i class="t">NavigateToEpicDetail</i> { epic_id }).<i class="f">unwrap</i>();
+
+        nav.prompts.delete_epic = <i class="t">Box</i>::<i class="f">new</i>(|| <i class="k">false</i>);
+        nav.<i class="f">handle_action</i>(<i class="t">Action</i>::<i class="t">DeleteEpic</i> { epic_id }).<i class="f">unwrap</i>();
+        <i class="m">assert_eq!</i>(db.<i class="f">read_db</i>().<i class="f">unwrap</i>().epics.<i class="f">len</i>(), <i class="n">1</i>);
+        <i class="m">assert!</i>(is_on::&lt;<i class="t">EpicDetail</i>&gt;(&amp;nav));
+
+        nav.prompts.delete_epic = <i class="t">Box</i>::<i class="f">new</i>(|| <i class="k">true</i>);
+        nav.<i class="f">handle_action</i>(<i class="t">Action</i>::<i class="t">DeleteEpic</i> { epic_id }).<i class="f">unwrap</i>();
+        <i class="m">assert!</i>(db.<i class="f">read_db</i>().<i class="f">unwrap</i>().epics.<i class="f">is_empty</i>());
+        <i class="m">assert!</i>(is_on::&lt;<i class="t">HomePage</i>&gt;(&amp;nav));
+    }
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/main.rs</b><span>add at the top of the file</span></figcaption><pre tabindex="0"><code><i class="k">mod</i> navigator;</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test navigator</code></figcaption><pre tabindex="0">test navigator::tests::should_create_and_update_items_from_prompts ... FAILED
+test navigator::tests::exit_should_clear_every_page ... FAILED
+test navigator::tests::delete_should_ask_first_and_then_leave_the_page ... FAILED
+test navigator::tests::should_push_and_pop_pages ... FAILED
+  not yet implemented
+  not yet implemented
+  not yet implemented
+test result: FAILED. 1 passed; 4 failed; 0 ignored; 0 measured; 23 filtered out</pre></figure>
+<aside class="theory"><p class="lab">Theory</p><p class="ttl">Downcasting with <code>Any</code></p><p>The stack holds <code>Box&lt;dyn Page&gt;</code>, so the concrete type has been erased. A test that asks "is this the home page?" needs it back. <code>as_any</code> returns <code>&amp;dyn Any</code>, which carries a type id at run time, and <code>.is::&lt;HomePage&gt;()</code> compares it. Needing this in production code often suggests a missing trait method. For a test, it is fine.</p></aside>
+<h3 id="green-5">Green</h3>
+<figure class="code"><figcaption><b>src/navigator.rs</b><span>replace <code>pub fn handle_action</code></span></figcaption><pre tabindex="0"><code>    <i class="k">pub</i> <i class="k">fn</i> <i class="f">handle_action</i>(&amp;<i class="k">mut</i> <i class="k">self</i>, action: <i class="t">Action</i>) -&gt; <i class="t">Result</i>&lt;()&gt; {
+        <i class="k">match</i> action {
+            <i class="t">Action</i>::<i class="t">NavigateToEpicDetail</i> { epic_id } =&gt; {
+                <i class="k">self</i>.pages.<i class="f">push</i>(<i class="t">Box</i>::<i class="f">new</i>(<i class="t">EpicDetail</i> { epic_id, db: <i class="t">Rc</i>::<i class="f">clone</i>(&amp;<i class="k">self</i>.db) }));
+            }
+            <i class="t">Action</i>::<i class="t">NavigateToStoryDetail</i> { epic_id, story_id } =&gt; {
+                <i class="k">self</i>.pages.<i class="f">push</i>(<i class="t">Box</i>::<i class="f">new</i>(<i class="t">StoryDetail</i> { epic_id, story_id, db: <i class="t">Rc</i>::<i class="f">clone</i>(&amp;<i class="k">self</i>.db) }));
+            }
+            <i class="t">Action</i>::<i class="t">NavigateToPreviousPage</i> =&gt; {
+                <i class="k">self</i>.pages.<i class="f">pop</i>();
+            }
+            <i class="t">Action</i>::<i class="t">CreateEpic</i> =&gt; {
+                <i class="k">let</i> epic = (<i class="k">self</i>.prompts.create_epic)();
+                <i class="k">self</i>.db.<i class="f">create_epic</i>(epic).<i class="f">context</i>(<i class="s">&quot;failed to create epic!&quot;</i>)?;
+            }
+            <i class="t">Action</i>::<i class="t">UpdateEpicStatus</i> { epic_id } =&gt; {
+                <i class="k">if</i> <i class="k">let</i> <i class="t">Some</i>(status) = (<i class="k">self</i>.prompts.update_status)() {
+                    <i class="k">self</i>.db.<i class="f">update_epic_status</i>(epic_id, status).<i class="f">context</i>(<i class="s">&quot;failed to update epic!&quot;</i>)?;
+                }
+            }
+            <i class="t">Action</i>::<i class="t">DeleteEpic</i> { epic_id } =&gt; {
+                <i class="k">if</i> (<i class="k">self</i>.prompts.delete_epic)() {
+                    <i class="k">self</i>.db.<i class="f">delete_epic</i>(epic_id).<i class="f">context</i>(<i class="s">&quot;failed to delete epic!&quot;</i>)?;
+                    <i class="k">self</i>.pages.<i class="f">pop</i>();
+                }
+            }
+            <i class="t">Action</i>::<i class="t">CreateStory</i> { epic_id } =&gt; {
+                <i class="k">let</i> story = (<i class="k">self</i>.prompts.create_story)();
+                <i class="k">self</i>.db.<i class="f">create_story</i>(story, epic_id).<i class="f">context</i>(<i class="s">&quot;failed to create story!&quot;</i>)?;
+            }
+            <i class="t">Action</i>::<i class="t">UpdateStoryStatus</i> { story_id } =&gt; {
+                <i class="k">if</i> <i class="k">let</i> <i class="t">Some</i>(status) = (<i class="k">self</i>.prompts.update_status)() {
+                    <i class="k">self</i>.db.<i class="f">update_story_status</i>(story_id, status).<i class="f">context</i>(<i class="s">&quot;failed to update story!&quot;</i>)?;
+                }
+            }
+            <i class="t">Action</i>::<i class="t">DeleteStory</i> { epic_id, story_id } =&gt; {
+                <i class="k">if</i> (<i class="k">self</i>.prompts.delete_story)() {
+                    <i class="k">self</i>.db.<i class="f">delete_story</i>(epic_id, story_id).<i class="f">context</i>(<i class="s">&quot;failed to delete story!&quot;</i>)?;
+                    <i class="k">self</i>.pages.<i class="f">pop</i>();
+                }
+            }
+            <i class="t">Action</i>::<i class="t">Exit</i> =&gt; <i class="k">self</i>.pages.<i class="f">clear</i>(),
+        }
+
+        <i class="t">Ok</i>(())
+    }</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test</code></figcaption><pre tabindex="0">test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<ul><li><code>(self.prompts.create_epic)()</code> needs the extra parentheses. Without them, Rust looks for a <em>method</em> called <code>create_epic</code>.</li><li><code>.context(&quot;...&quot;)</code> wraps an error in a clearer message and keeps the original as its cause.</li><li><code>Vec::pop</code> on an empty vector returns <code>None</code>, so no emptiness check is needed.</li></ul>
+<h2 id="10-run-it-then-hunt-a-bug">10. Run it, then hunt a bug</h2>
+<h3 id="the-program-loop">The program loop</h3>
+<figure class="code"><figcaption><b>src/main.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> std::rc::<i class="t">Rc</i>;
+
+<i class="k">mod</i> db;
+<i class="k">mod</i> io_utils;
+<i class="k">mod</i> models;
+<i class="k">mod</i> navigator;
+<i class="k">mod</i> ui;
+
+<i class="k">use</i> db::<i class="t">JiraDatabase</i>;
+<i class="k">use</i> io_utils::{get_user_input, wait_for_key_press};
+<i class="k">use</i> navigator::<i class="t">Navigator</i>;
+
+<i class="k">fn</i> <i class="f">main</i>() {
+    <i class="k">let</i> db = <i class="t">Rc</i>::<i class="f">new</i>(<i class="t">JiraDatabase</i>::<i class="f">new</i>(<i class="s">&quot;./data/db.json&quot;</i>.<i class="f">to_owned</i>()));
+    <i class="k">let</i> <i class="k">mut</i> navigator = <i class="t">Navigator</i>::<i class="f">new</i>(db);
+
+    <i class="k">while</i> <i class="k">let</i> <i class="t">Some</i>(page) = navigator.<i class="f">get_current_page</i>() {
+        clearscreen::<i class="f">clear</i>().<i class="f">unwrap</i>();
+
+        <i class="k">if</i> <i class="k">let</i> <i class="t">Err</i>(error) = page.<i class="f">draw_page</i>() {
+            <i class="f">report</i>(<i class="s">&quot;Error rendering page&quot;</i>, error);
+        }
+
+        <i class="k">let</i> input = <i class="f">get_user_input</i>();
+        <i class="k">match</i> page.<i class="f">handle_input</i>(input.<i class="f">trim</i>()) {
+            <i class="t">Ok</i>(<i class="t">Some</i>(action)) =&gt; {
+                <i class="k">if</i> <i class="k">let</i> <i class="t">Err</i>(error) = navigator.<i class="f">handle_action</i>(action) {
+                    <i class="f">report</i>(<i class="s">&quot;Error handling user input&quot;</i>, error);
+                }
+            }
+            <i class="t">Ok</i>(<i class="t">None</i>) =&gt; {}
+            <i class="t">Err</i>(error) =&gt; <i class="f">report</i>(<i class="s">&quot;Error getting user input&quot;</i>, error),
+        }
+    }
+}
+
+<i class="k">fn</i> <i class="f">report</i>(what: &amp;str, error: anyhow::<i class="t">Error</i>) {
+    <i class="m">println!</i>(<i class="s">&quot;{what}: {error:#}\nPress Enter to continue...&quot;</i>);
+    <i class="f">wait_for_key_press</i>();
+}</code></pre></figure>
+<p><code>while let</code> replaces the original <code>loop { if let ... else { break } }</code>. The <code>#</code> in <code>{error:#}</code> prints the whole chain of causes, such as <code>failed to create epic!: No such file or directory</code>.</p>
+<p>The borrow checker is quietly at work here. <code>page</code> borrows <code>navigator</code>, and <code>handle_action</code> needs <code>&amp;mut navigator</code>. It compiles because <code>page</code> isn't used after <code>handle_input</code> returns an <code>Action</code> that owns its data, so the shared borrow has already ended. This is called <strong>non-lexical lifetimes</strong>.</p>
+<aside class="try"><p class="lab">Try it</p><p class="ttl">Play with it</p><p>Run <code>cargo run</code>, then type <code>c</code>, a name and a description. Press <code>1</code> to open the epic, <code>c</code> to add a story, <code>u</code> to change the status, <code>p</code> to go back and <code>q</code> to quit. Then look inside <code>data/db.json</code>.</p></aside>
+<h3 id="bug-hunt-the-wrong-epic-s-story">Bug hunt: the wrong epic's story</h3>
+<p>Open epic 1 and type the id of a story that belongs to epic 2. The program opens it, under the wrong parent, and deleting it then fails. The original solution has this bug too. TDD's rule for bugs is simple: <strong>reproduce it with a failing test before you fix it.</strong></p>
+<figure class="code"><figcaption><b>src/ui/pages/mod.rs</b><span>add at the end of <code>mod tests</code></span></figcaption><pre tabindex="0"><code>    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">epic_page_should_ignore_stories_of_other_epics</i>() {
+        <i class="k">let</i> db = <i class="t">Rc</i>::<i class="f">new</i>(<i class="f">mock_jira</i>());
+        <i class="k">let</i> epic_id = db.<i class="f">create_epic</i>(<i class="f">epic</i>()).<i class="f">unwrap</i>();
+        <i class="k">let</i> other_epic_id = db.<i class="f">create_epic</i>(<i class="f">epic</i>()).<i class="f">unwrap</i>();
+        <i class="k">let</i> other_story_id = db.<i class="f">create_story</i>(<i class="f">story</i>(), other_epic_id).<i class="f">unwrap</i>();
+
+        <i class="k">let</i> page = <i class="t">EpicDetail</i> { epic_id, db };
+
+        <i class="m">assert_eq!</i>(page.<i class="f">handle_input</i>(&amp;other_story_id.<i class="f">to_string</i>()).<i class="f">unwrap</i>(), <i class="t">None</i>);
+    }</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test other_epics</code></figcaption><pre tabindex="0">test ui::pages::tests::epic_page_should_ignore_stories_of_other_epics ... FAILED
+  assertion `left == right` failed
+    left: Some(NavigateToStoryDetail { epic_id: 1, story_id: 3 })
+    right: None
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 28 filtered out</pre></figure>
+<p>The page checks <em>all</em> stories. It should check only its own.</p>
+<figure class="code"><figcaption><b>src/ui/pages/mod.rs</b><span>replace the line <code>let stories = self.db.read_db()?.stories;</code></span></figcaption><pre tabindex="0"><code>        <i class="k">let</i> state = <i class="k">self</i>.db.<i class="f">read_db</i>()?;
+        <i class="k">let</i> own_stories = state.epics.<i class="f">get</i>(&amp;<i class="k">self</i>.epic_id).<i class="f">map</i>(|epic| &amp;epic.stories);</code></pre></figure>
+<figure class="code"><figcaption><b>src/ui/pages/mod.rs</b><span>replace the line <code>.filter(|id| stories.contains_key(id))</code></span></figcaption><pre tabindex="0"><code>                .<i class="f">filter</i>(|id| own_stories.<i class="f">is_some_and</i>(|stories| stories.<i class="f">contains</i>(id)))</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test</code></figcaption><pre tabindex="0">test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<p>One warning remains in a normal build, <code>method as_any is never used</code>, because only tests call it.</p>
+<p>The base project is complete. This state is saved in <code>jira-cli/</code>.</p>
+<h2 id="11-put-redis-in-front-of-the-database">11. Put Redis in front of the database</h2>
+<p><strong>Redis</strong> is an in-memory key-value server. A <strong>cache</strong> keeps a copy of data somewhere quicker than its real home, so that repeated reads skip the slow part.</p>
+<aside class="warn"><p class="lab">Watch out</p><p class="ttl">This won't make the program faster</p><p>Reading a small local JSON file takes microseconds, and asking Redis over a socket takes about as long or longer. Here the CLI is a simple place to learn the pattern. It pays off when the source is slow or shared, as with Postgres in the next tutorial.</p></aside>
+<h3 id="the-cache-aside-pattern">The cache-aside pattern</h3>
+<figure class="dia"><svg viewBox="0 0 700 190" role="img" aria-label="JiraDatabase calls CachedDatabase, which checks Redis first and falls back to the JSON file"><defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z"/></marker></defs><rect x="10" y="70" width="140" height="50" rx="5"/><text x="80" y="100" text-anchor="middle">JiraDatabase</text><rect class="hot" x="240" y="70" width="150" height="50" rx="5"/><text x="315" y="100" text-anchor="middle">CachedDatabase</text><rect x="520" y="15" width="170" height="50" rx="5"/><text x="605" y="45" text-anchor="middle">Redis</text><rect x="520" y="125" width="170" height="50" rx="5"/><text x="605" y="155" text-anchor="middle">JSON file</text><path d="M150 95H234" marker-end="url(#ar)"/><path d="M390 85L514 42" marker-end="url(#ar)"/><path d="M390 105L514 148" marker-end="url(#ar)"/><text class="sm" x="395" y="42">1. look here first</text><text class="sm" x="385" y="158">2. only on a miss</text></svg></figure>
+<ul><li><strong>Read:</strong> look in the cache. On a hit, return it. On a miss, read the source and store a copy.</li><li><strong>Write:</strong> write the source first, then delete the cached copy. The next read fetches the fresh value.</li><li><strong>Expiry:</strong> every entry gets a time to live (TTL), so a stale entry can't live forever.</li></ul>
+<p><code>JiraDatabase</code> accepts any <code>Database</code>, so the cache can be a <code>Database</code> that wraps another one. This is the <strong>decorator</strong> pattern, and no existing code has to change.</p>
+<h3 id="red-test-the-rules-without-redis">Red: test the rules without Redis</h3>
+<p>The rules don't depend on Redis, so put it behind a small trait too and use a fake in tests.</p>
+<figure class="code"><figcaption><b>Cargo.toml</b><span>replace the line <code>clearscreen =</code></span></figcaption><pre tabindex="0"><code>clearscreen = <i class="s">&quot;1.0.10&quot;</i>
+redis = <i class="s">&quot;1&quot;</i></code></pre></figure>
+<figure class="code"><figcaption><b>src/cache.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> anyhow::<i class="t">Result</i>;
+
+<i class="k">use</i> <i class="k">crate</i>::{db::<i class="t">Database</i>, models::<i class="t">DBState</i>};
+
+<i class="k">const</i> <i class="t">KEY</i>: &amp;str = <i class="s">&quot;jira:db_state&quot;</i>;
+<i class="k">const</i> <i class="t">TTL_SECONDS</i>: u64 = <i class="n">60</i>;
+
+<i class="k">pub</i> <i class="k">trait</i> <i class="t">Cache</i> {
+    <i class="k">fn</i> <i class="f">get</i>(&amp;<i class="k">self</i>, key: &amp;str) -&gt; <i class="t">Result</i>&lt;<i class="t">Option</i>&lt;<i class="t">String</i>&gt;&gt;;
+    <i class="k">fn</i> <i class="f">set</i>(&amp;<i class="k">self</i>, key: &amp;str, value: &amp;str, ttl_seconds: u64) -&gt; <i class="t">Result</i>&lt;()&gt;;
+    <i class="k">fn</i> <i class="f">delete</i>(&amp;<i class="k">self</i>, key: &amp;str) -&gt; <i class="t">Result</i>&lt;()&gt;;
+}
+
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">CachedDatabase</i>&lt;<i class="t">D</i>, <i class="t">C</i>&gt; {
+    inner: <i class="t">D</i>,
+    cache: <i class="t">C</i>,
+}
+
+<i class="k">impl</i>&lt;<i class="t">D</i>: <i class="t">Database</i>, <i class="t">C</i>: <i class="t">Cache</i>&gt; <i class="t">CachedDatabase</i>&lt;<i class="t">D</i>, <i class="t">C</i>&gt; {
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">new</i>(inner: <i class="t">D</i>, cache: <i class="t">C</i>) -&gt; <i class="k">Self</i> {
+        <i class="k">Self</i> { inner, cache }
+    }
+}
+
+<i class="k">impl</i>&lt;<i class="t">D</i>: <i class="t">Database</i>, <i class="t">C</i>: <i class="t">Cache</i>&gt; <i class="t">Database</i> <i class="k">for</i> <i class="t">CachedDatabase</i>&lt;<i class="t">D</i>, <i class="t">C</i>&gt; {
+    <i class="k">fn</i> <i class="f">read_db</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">DBState</i>&gt; {
+        <i class="m">todo!</i>()
+    }
+
+    <i class="k">fn</i> <i class="f">write_db</i>(&amp;<i class="k">self</i>, db_state: &amp;<i class="t">DBState</i>) -&gt; <i class="t">Result</i>&lt;()&gt; {
+        <i class="m">todo!</i>()
+    }
+}
+
+<i class="a">#[cfg(test)]</i>
+<i class="k">mod</i> tests {
+    <i class="k">use</i> <i class="k">super</i>::*;
+    <i class="k">use</i> <i class="k">crate</i>::db::test_utils::<i class="t">MockDB</i>;
+    <i class="k">use</i> anyhow::bail;
+    <i class="k">use</i> std::{
+        cell::{<i class="t">Cell</i>, <i class="t">RefCell</i>},
+        collections::<i class="t">HashMap</i>,
+    };
+
+    <i class="a">#[derive(Default)]</i>
+    <i class="k">struct</i> <i class="t">FakeCache</i> {
+        entries: <i class="t">RefCell</i>&lt;<i class="t">HashMap</i>&lt;<i class="t">String</i>, <i class="t">String</i>&gt;&gt;,
+        is_down: bool,
+    }
+
+    <i class="k">impl</i> <i class="t">Cache</i> <i class="k">for</i> <i class="t">FakeCache</i> {
+        <i class="k">fn</i> <i class="f">get</i>(&amp;<i class="k">self</i>, key: &amp;str) -&gt; <i class="t">Result</i>&lt;<i class="t">Option</i>&lt;<i class="t">String</i>&gt;&gt; {
+            <i class="k">if</i> <i class="k">self</i>.is_down { <i class="m">bail!</i>(<i class="s">&quot;cache is down&quot;</i>) }
+            <i class="t">Ok</i>(<i class="k">self</i>.entries.<i class="f">borrow</i>().<i class="f">get</i>(key).<i class="f">cloned</i>())
+        }
+        <i class="k">fn</i> <i class="f">set</i>(&amp;<i class="k">self</i>, key: &amp;str, value: &amp;str, _ttl_seconds: u64) -&gt; <i class="t">Result</i>&lt;()&gt; {
+            <i class="k">if</i> <i class="k">self</i>.is_down { <i class="m">bail!</i>(<i class="s">&quot;cache is down&quot;</i>) }
+            <i class="k">self</i>.entries.<i class="f">borrow_mut</i>().<i class="f">insert</i>(key.<i class="f">to_owned</i>(), value.<i class="f">to_owned</i>());
+            <i class="t">Ok</i>(())
+        }
+        <i class="k">fn</i> <i class="f">delete</i>(&amp;<i class="k">self</i>, key: &amp;str) -&gt; <i class="t">Result</i>&lt;()&gt; {
+            <i class="k">if</i> <i class="k">self</i>.is_down { <i class="m">bail!</i>(<i class="s">&quot;cache is down&quot;</i>) }
+            <i class="k">self</i>.entries.<i class="f">borrow_mut</i>().<i class="f">remove</i>(key);
+            <i class="t">Ok</i>(())
+        }
+    }
+
+    <i class="c">/// Counts how often the slow source is really read.</i>
+    <i class="k">struct</i> <i class="t">CountingDB</i> {
+        inner: <i class="t">MockDB</i>,
+        reads: <i class="t">Cell</i>&lt;u32&gt;,
+    }
+
+    <i class="k">impl</i> <i class="t">Database</i> <i class="k">for</i> <i class="t">CountingDB</i> {
+        <i class="k">fn</i> <i class="f">read_db</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">DBState</i>&gt; {
+            <i class="k">self</i>.reads.<i class="f">set</i>(<i class="k">self</i>.reads.<i class="f">get</i>() + <i class="n">1</i>);
+            <i class="k">self</i>.inner.<i class="f">read_db</i>()
+        }
+        <i class="k">fn</i> <i class="f">write_db</i>(&amp;<i class="k">self</i>, db_state: &amp;<i class="t">DBState</i>) -&gt; <i class="t">Result</i>&lt;()&gt; {
+            <i class="k">self</i>.inner.<i class="f">write_db</i>(db_state)
+        }
+    }
+
+    <i class="k">fn</i> <i class="f">cached</i>(cache: <i class="t">FakeCache</i>) -&gt; <i class="t">CachedDatabase</i>&lt;<i class="t">CountingDB</i>, <i class="t">FakeCache</i>&gt; {
+        <i class="t">CachedDatabase</i>::<i class="f">new</i>(<i class="t">CountingDB</i> { inner: <i class="t">MockDB</i>::<i class="f">new</i>(), reads: <i class="t">Cell</i>::<i class="f">new</i>(<i class="n">0</i>) }, cache)
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">second_read_should_come_from_the_cache</i>() {
+        <i class="k">let</i> db = <i class="f">cached</i>(<i class="t">FakeCache</i>::<i class="f">default</i>());
+        <i class="k">let</i> first = db.<i class="f">read_db</i>().<i class="f">unwrap</i>();
+        <i class="k">let</i> second = db.<i class="f">read_db</i>().<i class="f">unwrap</i>();
+        <i class="m">assert_eq!</i>(first, second);
+        <i class="m">assert_eq!</i>(db.inner.reads.<i class="f">get</i>(), <i class="n">1</i>);
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">read_after_write_should_return_the_new_state</i>() {
+        <i class="k">let</i> db = <i class="f">cached</i>(<i class="t">FakeCache</i>::<i class="f">default</i>());
+        <i class="k">let</i> <i class="k">mut</i> state = db.<i class="f">read_db</i>().<i class="f">unwrap</i>();
+        state.last_item_id = <i class="n">42</i>;
+        db.<i class="f">write_db</i>(&amp;state).<i class="f">unwrap</i>();
+        <i class="m">assert_eq!</i>(db.<i class="f">read_db</i>().<i class="f">unwrap</i>().last_item_id, <i class="n">42</i>);
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">corrupt_cache_entry_should_be_ignored</i>() {
+        <i class="k">let</i> db = <i class="f">cached</i>(<i class="t">FakeCache</i>::<i class="f">default</i>());
+        db.cache.<i class="f">set</i>(<i class="t">KEY</i>, <i class="s">&quot;not json&quot;</i>, <i class="n">60</i>).<i class="f">unwrap</i>();
+        <i class="m">assert!</i>(db.<i class="f">read_db</i>().<i class="f">is_ok</i>());
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">everything_should_work_while_the_cache_is_down</i>() {
+        <i class="k">let</i> db = <i class="f">cached</i>(<i class="t">FakeCache</i> { is_down: <i class="k">true</i>, ..<i class="t">Default</i>::<i class="f">default</i>() });
+        <i class="k">let</i> <i class="k">mut</i> state = db.<i class="f">read_db</i>().<i class="f">unwrap</i>();
+        state.last_item_id = <i class="n">42</i>;
+        db.<i class="f">write_db</i>(&amp;state).<i class="f">unwrap</i>();
+        <i class="m">assert_eq!</i>(db.<i class="f">read_db</i>().<i class="f">unwrap</i>().last_item_id, <i class="n">42</i>);
+    }
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/main.rs</b><span>replace the line <code>mod db;</code></span></figcaption><pre tabindex="0"><code><i class="k">mod</i> cache;
+<i class="k">mod</i> db;</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test cache</code></figcaption><pre tabindex="0">test cache::tests::read_after_write_should_return_the_new_state ... FAILED
+test cache::tests::everything_should_work_while_the_cache_is_down ... FAILED
+test cache::tests::corrupt_cache_entry_should_be_ignored ... FAILED
+test cache::tests::second_read_should_come_from_the_cache ... FAILED
+  not yet implemented
+  not yet implemented
+  not yet implemented
+test result: FAILED. 0 passed; 4 failed; 0 ignored; 0 measured; 29 filtered out</pre></figure>
+<p>The last test captures the most important design rule: <strong>a cache is optional.</strong> If it fails, the program gets slower, not broken.</p>
+<h3 id="green-6">Green</h3>
+<figure class="code"><figcaption><b>src/cache.rs</b><span>replace <code>impl&lt;D: Database, C: Cache&gt; Database for CachedDatabase&lt;D, C&gt;</code></span></figcaption><pre tabindex="0"><code><i class="k">impl</i>&lt;<i class="t">D</i>: <i class="t">Database</i>, <i class="t">C</i>: <i class="t">Cache</i>&gt; <i class="t">Database</i> <i class="k">for</i> <i class="t">CachedDatabase</i>&lt;<i class="t">D</i>, <i class="t">C</i>&gt; {
+    <i class="k">fn</i> <i class="f">read_db</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">DBState</i>&gt; {
+        <i class="c">// A cache error or an unreadable entry counts as a miss.</i>
+        <i class="k">if</i> <i class="k">let</i> <i class="t">Ok</i>(<i class="t">Some</i>(json)) = <i class="k">self</i>.cache.<i class="f">get</i>(<i class="t">KEY</i>) {
+            <i class="k">if</i> <i class="k">let</i> <i class="t">Ok</i>(state) = serde_json::<i class="f">from_str</i>(&amp;json) {
+                <i class="k">return</i> <i class="t">Ok</i>(state);
+            }
+        }
+
+        <i class="k">let</i> state = <i class="k">self</i>.inner.<i class="f">read_db</i>()?;
+        <i class="k">let</i> _ = <i class="k">self</i>.cache.<i class="f">set</i>(<i class="t">KEY</i>, &amp;serde_json::<i class="f">to_string</i>(&amp;state)?, <i class="t">TTL_SECONDS</i>);
+        <i class="t">Ok</i>(state)
+    }
+
+    <i class="k">fn</i> <i class="f">write_db</i>(&amp;<i class="k">self</i>, db_state: &amp;<i class="t">DBState</i>) -&gt; <i class="t">Result</i>&lt;()&gt; {
+        <i class="k">self</i>.inner.<i class="f">write_db</i>(db_state)?; <i class="c">// the source of truth goes first</i>
+        <i class="k">let</i> _ = <i class="k">self</i>.cache.<i class="f">delete</i>(<i class="t">KEY</i>);
+        <i class="t">Ok</i>(())
+    }
+}</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test</code></figcaption><pre tabindex="0">test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<ul><li><code>let _ =</code> says "I know this returns a <code>Result</code>, and I'm ignoring it on purpose". Without it the compiler warns.</li><li><code>CachedDatabase&lt;D, C&gt;</code> uses <strong>generics</strong> (static dispatch), where <code>JiraDatabase</code> uses <code>Box&lt;dyn ...&gt;</code> (dynamic dispatch). Generics suit the inside of the decorator: the compiler builds one specialised version, and tests can reach <code>db.inner.reads</code> because the concrete type is known.</li></ul>
+<aside class="warn"><p class="lab">Watch out</p><p class="ttl">Swallowed delete errors have a cost</p><p>If Redis fails exactly when a write tries to delete the entry, the old value stays until its TTL ends. For up to 60 seconds, reads can be stale. The same happens if you edit <code>db.json</code> by hand. The TTL is what puts a limit on it.</p></aside>
+<h3 id="the-real-redis-client">The real Redis client</h3>
+<p>This adapter contains no decisions, so it gets one integration test that needs a real server. <code>#[ignore]</code> keeps it out of the normal, fast run.</p>
+<figure class="code"><figcaption><span>Terminal: start Redis</span></figcaption><pre tabindex="0"><code>docker run --name jira-redis -p <i class="n">6379</i>:<i class="n">6379</i> -d redis:<i class="n">7</i></code></pre></figure>
+<figure class="code"><figcaption><b>src/cache.rs</b><span>add at the end of <code>mod tests</code></span></figcaption><pre tabindex="0"><code>    <i class="a">#[test]</i>
+    <i class="a">#[ignore = &quot;needs a Redis server; run with: cargo test -- --ignored&quot;]</i>
+    <i class="k">fn</i> <i class="f">redis_cache_should_store_and_delete</i>() {
+        <i class="k">let</i> cache = <i class="t">RedisCache</i>::<i class="f">connect</i>(<i class="s">&quot;redis://127.0.0.1:6379&quot;</i>).<i class="f">unwrap</i>();
+        <i class="k">let</i> key = <i class="s">&quot;jira:test:round_trip&quot;</i>;
+
+        cache.<i class="f">set</i>(key, <i class="s">&quot;value&quot;</i>, <i class="n">5</i>).<i class="f">unwrap</i>();
+        <i class="m">assert_eq!</i>(cache.<i class="f">get</i>(key).<i class="f">unwrap</i>(), <i class="t">Some</i>(<i class="s">&quot;value&quot;</i>.<i class="f">to_owned</i>()));
+
+        cache.<i class="f">delete</i>(key).<i class="f">unwrap</i>();
+        <i class="m">assert_eq!</i>(cache.<i class="f">get</i>(key).<i class="f">unwrap</i>(), <i class="t">None</i>);
+    }</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test</code></figcaption><pre tabindex="0">error[E0433]: cannot find type `RedisCache` in this scope
+error: could not compile `my-jira` (bin &quot;my-jira&quot; test) due to 1 previous error</pre></figure>
+<figure class="code"><figcaption><b>src/cache.rs</b><span>replace <code>pub struct CachedDatabase&lt;D, C&gt;</code></span></figcaption><pre tabindex="0"><code><i class="k">pub</i> <i class="k">struct</i> <i class="t">RedisCache</i> {
+    connection: <i class="t">RefCell</i>&lt;redis::<i class="t">Connection</i>&gt;,
+}
+
+<i class="k">impl</i> <i class="t">RedisCache</i> {
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">connect</i>(url: &amp;str) -&gt; <i class="t">Result</i>&lt;<i class="k">Self</i>&gt; {
+        <i class="k">let</i> timeout = <i class="t">Duration</i>::<i class="f">from_millis</i>(<i class="n">500</i>);
+        <i class="k">let</i> connection = redis::<i class="t">Client</i>::<i class="f">open</i>(url)?.<i class="f">get_connection_with_timeout</i>(timeout)?;
+        connection.<i class="f">set_read_timeout</i>(<i class="t">Some</i>(timeout))?;
+        connection.<i class="f">set_write_timeout</i>(<i class="t">Some</i>(timeout))?;
+        <i class="t">Ok</i>(<i class="k">Self</i> { connection: <i class="t">RefCell</i>::<i class="f">new</i>(connection) })
+    }
+}
+
+<i class="k">impl</i> <i class="t">Cache</i> <i class="k">for</i> <i class="t">RedisCache</i> {
+    <i class="k">fn</i> <i class="f">get</i>(&amp;<i class="k">self</i>, key: &amp;str) -&gt; <i class="t">Result</i>&lt;<i class="t">Option</i>&lt;<i class="t">String</i>&gt;&gt; {
+        <i class="t">Ok</i>(<i class="k">self</i>.connection.<i class="f">borrow_mut</i>().<i class="f">get</i>(key)?)
+    }
+
+    <i class="k">fn</i> <i class="f">set</i>(&amp;<i class="k">self</i>, key: &amp;str, value: &amp;str, ttl_seconds: u64) -&gt; <i class="t">Result</i>&lt;()&gt; {
+        <i class="t">Ok</i>(<i class="k">self</i>.connection.<i class="f">borrow_mut</i>().<i class="f">set_ex</i>(key, value, ttl_seconds)?)
+    }
+
+    <i class="k">fn</i> <i class="f">delete</i>(&amp;<i class="k">self</i>, key: &amp;str) -&gt; <i class="t">Result</i>&lt;()&gt; {
+        <i class="t">Ok</i>(<i class="k">self</i>.connection.<i class="f">borrow_mut</i>().<i class="f">del</i>(key)?)
+    }
+}
+
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">CachedDatabase</i>&lt;<i class="t">D</i>, <i class="t">C</i>&gt; {
+    inner: <i class="t">D</i>,
+    cache: <i class="t">C</i>,
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/cache.rs</b><span>replace the line <code>use anyhow::Result;</code></span></figcaption><pre tabindex="0"><code><i class="k">use</i> std::{cell::<i class="t">RefCell</i>, time::<i class="t">Duration</i>};
+
+<i class="k">use</i> anyhow::<i class="t">Result</i>;
+<i class="k">use</i> redis::<i class="t">Commands</i>;</code></pre></figure>
+<figure class="code"><figcaption><b>src/cache.rs</b><span>replace the line <code>        cell::{Cell, RefCell},</code></span></figcaption><pre tabindex="0"><code>        cell::<i class="t">Cell</i>,</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test -- --include-ignored</code></figcaption><pre tabindex="0">test result: ok. 34 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<p>Redis commands need <code>&amp;mut Connection</code>, but the trait offers <code>&amp;self</code>. <code>RefCell</code> bridges the gap, just as in <code>MockDB</code>. The timeouts matter: without them, an unreachable server could freeze the program.</p>
+<h3 id="switch-it-on">Switch it on</h3>
+<p>Use the cache only when <code>REDIS_URL</code> is set and the server answers.</p>
+<figure class="code"><figcaption><b>src/db.rs</b><span>replace <code>pub fn new(file_path: String) -&gt; Self</code></span></figcaption><pre tabindex="0"><code>    <i class="k">pub</i> <i class="k">fn</i> <i class="f">new</i>(file_path: <i class="t">String</i>) -&gt; <i class="k">Self</i> {
+        <i class="k">Self</i> { database: <i class="t">Box</i>::<i class="f">new</i>(<i class="t">JSONFileDatabase</i> { file_path }) }
+    }
+
+    <i class="c">/// Falls back to the plain file when Redis can&#x27;t be reached.</i>
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">with_cache</i>(file_path: <i class="t">String</i>, redis_url: &amp;str) -&gt; <i class="k">Self</i> {
+        <i class="k">match</i> <i class="t">RedisCache</i>::<i class="f">connect</i>(redis_url) {
+            <i class="t">Ok</i>(cache) =&gt; {
+                <i class="k">let</i> file = <i class="t">JSONFileDatabase</i> { file_path };
+                <i class="k">Self</i> { database: <i class="t">Box</i>::<i class="f">new</i>(<i class="t">CachedDatabase</i>::<i class="f">new</i>(file, cache)) }
+            }
+            <i class="t">Err</i>(_) =&gt; <i class="k">Self</i>::<i class="f">new</i>(file_path),
+        }
+    }</code></pre></figure>
+<figure class="code"><figcaption><b>src/db.rs</b><span>replace the line <code>use crate::models::{DBState, Epic, Status, Story};</code></span></figcaption><pre tabindex="0"><code><i class="k">use</i> <i class="k">crate</i>::cache::{<i class="t">CachedDatabase</i>, <i class="t">RedisCache</i>};
+<i class="k">use</i> <i class="k">crate</i>::models::{<i class="t">DBState</i>, <i class="t">Epic</i>, <i class="t">Status</i>, <i class="t">Story</i>};</code></pre></figure>
+<figure class="code"><figcaption><b>src/main.rs</b><span>replace the line <code>let db = Rc::new</code></span></figcaption><pre tabindex="0"><code>    <i class="k">let</i> file_path = <i class="s">&quot;./data/db.json&quot;</i>.<i class="f">to_owned</i>();
+    <i class="k">let</i> db = <i class="t">Rc</i>::<i class="f">new</i>(<i class="k">match</i> std::env::<i class="f">var</i>(<i class="s">&quot;REDIS_URL&quot;</i>) {
+        <i class="t">Ok</i>(url) =&gt; <i class="t">JiraDatabase</i>::<i class="f">with_cache</i>(file_path, &amp;url),
+        <i class="t">Err</i>(_) =&gt; <i class="t">JiraDatabase</i>::<i class="f">new</i>(file_path),
+    });</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test</code></figcaption><pre tabindex="0">test result: ok. 33 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out</pre></figure>
+<figure class="code"><figcaption><span>Terminal: watch the cache at work</span></figcaption><pre tabindex="0"><code>REDIS_URL=redis://<i class="n">127</i>.<i class="n">0</i>.<i class="n">0</i>.<i class="n">1</i>:<i class="n">6379</i> cargo run
+
+<i class="c"># in a second terminal</i>
+redis-cli MONITOR</code></pre></figure>
+<p>In <code>MONITOR</code> you will see <code>GET</code>, then <code>SETEX</code> after a miss, and <code>DEL</code> after each change.</p>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p>Write the failing test first for each of these.</p>
+<ul><li><strong>End of input.</strong> <code>read_line</code> returns <code>Ok(0)</code> when input is closed, and the loop then spins forever. Make <code>get_user_input</code> return an <code>Option&lt;String&gt;</code> and exit on <code>None</code>.</li><li><strong>Safe writes.</strong> <code>fs::write</code> can leave half a file after a crash. Write to a temporary file and rename it.</li><li><strong>Two programs at once.</strong> Each change reads, modifies and writes the whole file, so two running copies can overwrite each other. File locking is one answer. A real database is a better one, and it is the subject of <a href="2-stackoverflow-axum.html">the next tutorial</a>.</li></ul>
+</main></div>
+</body></html>

@@ -1,0 +1,24 @@
+services:
+  redis:
+    image: redis:7
+    restart: always
+  auth:
+    build:
+      context: .
+      target: auth
+    restart: always
+    environment:
+      REDIS_URL: redis://redis:6379
+    ports:
+      - "50051:50051"
+    depends_on:
+      - redis
+  health-check:
+    build:
+      context: .
+      target: health-check
+    restart: always
+    environment:
+      AUTH_SERVICE_HOST_NAME: auth
+    depends_on:
+      - auth

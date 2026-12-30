@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three Rust projects, built test first</title>
+<style>
+:root{--bg:#f6f8f7;--panel:#fff;--ink:#18211f;--soft:#54625e;--line:#d5dcd9;--accent:#1f5f8b;--code:#eef2f1;--red:#b3261e;--redbg:#fdf0ee;--green:#1c7043;--greenbg:#edf7f1;--amber:#8a5a00;--k:#8c2f6b;--s:#2c6e36;--t:#1f5f8b;--n:#9a4a00;--c:#66746f;--m:#6a45b0;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#121817;--panel:#19211f;--ink:#e4ebe8;--soft:#9fb0aa;--line:#2f3b38;--accent:#7cb9e3;--code:#1b2422;--red:#ff9a8f;--redbg:#2b1a18;--green:#7fd3a2;--greenbg:#15271d;--amber:#e7b659;--k:#ec94c8;--s:#97d39a;--t:#8cc5ec;--n:#f0ae72;--c:#8b9c96;--m:#bfa2f5;color-scheme:dark}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:1.5rem}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif}
+a{color:var(--accent)}
+a:focus-visible,pre:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.top{border-bottom:1px solid var(--line);padding:.8rem 1.5rem;display:flex;gap:1.4rem;flex-wrap:wrap;font-size:.92rem}
+.top a{text-decoration:none}.top a[aria-current]{color:var(--ink);font-weight:600}
+.wrap{display:grid;grid-template-columns:minmax(0,50rem);gap:3.5rem;max-width:76rem;margin:0 auto;padding:0 1.5rem 6rem}
+nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:2.2rem 0;font-size:.88rem;line-height:1.4}
+nav.toc ul{list-style:none;margin:0;padding:0}nav.toc a{display:block;padding:.22rem 0;text-decoration:none;color:var(--soft)}
+nav.toc a:hover{color:var(--accent)}nav.toc .l2{margin-top:.7rem}nav.toc .l2 a{color:var(--ink);font-weight:600}nav.toc .l3{padding-left:.8rem}
+nav.toc summary{display:none}
+h1{font-size:clamp(2rem,4.5vw,2.9rem);line-height:1.12;letter-spacing:-.02em;margin:2.4rem 0 1rem;text-wrap:balance}
+.lede{font-size:1.18rem;color:var(--soft);margin:0 0 1.2rem}.folders{font-size:.95rem;border-block:1px solid var(--line);padding:.8rem 0;margin:0 0 2rem}
+h2{font-size:1.75rem;line-height:1.2;letter-spacing:-.01em;margin:4rem 0 1rem;padding-top:1.4rem;border-top:2px solid var(--ink);text-wrap:balance}
+h3{font-size:1.25rem;margin:2.4rem 0 .6rem;line-height:1.3}h4{margin:1.6rem 0 .4rem}
+p,ul,ol{margin:0 0 1rem}li{margin:.25rem 0}
+code,pre{font-family:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace}
+:not(pre)>code{font-size:.86em;background:var(--code);border-radius:3px;padding:.1em .3em;overflow-wrap:anywhere}
+h1 code,h2 code,h3 code{background:none!important;padding:0!important}
+figure{margin:1.2rem 0;border:1px solid var(--line);border-radius:6px;background:var(--panel);overflow:hidden}
+figcaption{display:flex;flex-wrap:wrap;gap:.2rem .9rem;align-items:baseline;padding:.45rem .9rem;border-bottom:1px solid var(--line);font-size:.84rem;color:var(--soft)}
+figcaption b{color:var(--ink);font-family:ui-monospace,"SF Mono",Menlo,monospace;font-weight:600}
+pre{margin:0;padding:.9rem;overflow-x:auto;font-size:.82rem;line-height:1.55;tab-size:4}
+pre i{font-style:normal}.k{color:var(--k)}.s{color:var(--s)}.t{color:var(--t)}.n{color:var(--n)}.c{color:var(--c);font-style:italic!important}.m{color:var(--m)}.a{color:var(--n)}.l{color:var(--n)}
+.run.red{background:var(--redbg);border-color:var(--red)}.run.green{background:var(--greenbg);border-color:var(--green)}
+.run figcaption{border:0;padding-bottom:0}.run.red b{color:var(--red)}.run.green b{color:var(--green)}.run code{background:none!important}
+.run pre{white-space:pre-wrap;overflow-wrap:anywhere}
+aside{margin:1.5rem 0;padding:1rem 1.2rem .3rem;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+aside .lab{margin:0;font-size:.82rem;font-weight:600;color:var(--accent)}aside .ttl{font-weight:600;margin:0 0 .5rem}
+aside.warn .lab{color:var(--red)}aside.differs .lab{color:var(--amber)}aside.try .lab{color:var(--green)}
+aside figure{margin:.8rem 0}
+.tw{overflow-x:auto;margin:0 0 1.2rem}table{border-collapse:collapse;width:100%;font-size:.93rem}th,td{text-align:left;vertical-align:top;padding:.5rem .8rem .5rem 0;border-bottom:1px solid var(--line)}
+.dia{padding:1rem;background:var(--panel)}.dia svg{width:100%;height:auto;display:block}.dia text{font:13px ui-monospace,Menlo,monospace;fill:var(--ink)}.dia .sm{font-size:11.5px;fill:var(--soft)}.dia rect{fill:var(--code);stroke:var(--soft)}.dia .hot rect,.dia rect.hot{stroke:var(--accent);stroke-width:2}.dia path{stroke:var(--soft);fill:none;stroke-width:1.5}.dia marker path{fill:var(--soft);stroke:none}
+@media(max-width:60rem){.wrap{display:block}nav.toc{position:static;max-height:none;padding:1rem 0 0}nav.toc summary{display:list-item;font-weight:600;cursor:pointer}}
+@media print{nav.toc,.top{display:none}.wrap{display:block}pre{white-space:pre-wrap}}
+</style>
+</head>
+<body>
+<div class="top"><a href="index.html" aria-current="page">All tutorials</a><a href="1-jira-cli.html">1. Jira CLI</a><a href="2-stackoverflow-axum.html">2. Axum API</a><a href="3-auth-microservices.html">3. gRPC microservices</a></div>
+<div class="wrap">
+<main><h1>Three Rust projects, built test first</h1><p class="lede">A command-line app, a web API and a set of microservices, each built from an empty folder with test-driven development, then extended with Redis.</p>
+<div class="tw"><table><thead><tr><th>Tutorial</th><th>You practise</th><th>Finished code</th></tr></thead><tbody><tr><td><a href="1-jira-cli.html">Jira clone for the terminal</a></td><td>Traits, <code>Box&lt;dyn&gt;</code>, <code>Rc</code>, serde, error handling</td><td><code>jira-cli/</code><br><code>jira-cli-redis/</code></td></tr><tr><td><a href="2-stackoverflow-axum.html">StackOverflow-style API</a></td><td>Axum, async, Postgres with sqlx, extractors, cache invalidation</td><td><code>stackoverflow-axum/</code><br><code>stackoverflow-axum-redis/</code></td></tr><tr><td><a href="3-auth-microservices.html">gRPC microservices</a></td><td>tonic, Protocol Buffers, password hashing, <code>Mutex</code>, sessions</td><td><code>auth-microservices/</code><br><code>auth-microservices-redis/</code></td></tr></tbody></table></div><h2>How to use these</h2><p>Work through them in order, because each builds on ideas from the one before. Start every project with an empty <code>cargo new</code> and type the code yourself. Run each test before you make it pass.</p><p>The finished folders are for comparing. The plain folder is the project without Redis, and the <code>-redis</code> folder adds the last part of its tutorial.</p><h2>What you need</h2><ul><li>A recent stable Rust toolchain.</li><li>Docker, or your own servers, for Postgres (tutorial 2) and Redis (the last part of each).</li><li><code>protoc</code> for tutorial 3.</li></ul>
+</main></div>
+</body></html>

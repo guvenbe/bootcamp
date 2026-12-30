@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build a StackOverflow-style API with Axum, test first</title>
+<style>
+:root{--bg:#f6f8f7;--panel:#fff;--ink:#18211f;--soft:#54625e;--line:#d5dcd9;--accent:#1f5f8b;--code:#eef2f1;--red:#b3261e;--redbg:#fdf0ee;--green:#1c7043;--greenbg:#edf7f1;--amber:#8a5a00;--k:#8c2f6b;--s:#2c6e36;--t:#1f5f8b;--n:#9a4a00;--c:#66746f;--m:#6a45b0;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#121817;--panel:#19211f;--ink:#e4ebe8;--soft:#9fb0aa;--line:#2f3b38;--accent:#7cb9e3;--code:#1b2422;--red:#ff9a8f;--redbg:#2b1a18;--green:#7fd3a2;--greenbg:#15271d;--amber:#e7b659;--k:#ec94c8;--s:#97d39a;--t:#8cc5ec;--n:#f0ae72;--c:#8b9c96;--m:#bfa2f5;color-scheme:dark}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:1.5rem}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif}
+a{color:var(--accent)}
+a:focus-visible,pre:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.top{border-bottom:1px solid var(--line);padding:.8rem 1.5rem;display:flex;gap:1.4rem;flex-wrap:wrap;font-size:.92rem}
+.top a{text-decoration:none}.top a[aria-current]{color:var(--ink);font-weight:600}
+.wrap{display:grid;grid-template-columns:17rem minmax(0,50rem);gap:3.5rem;max-width:76rem;margin:0 auto;padding:0 1.5rem 6rem}
+nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:2.2rem 0;font-size:.88rem;line-height:1.4}
+nav.toc ul{list-style:none;margin:0;padding:0}nav.toc a{display:block;padding:.22rem 0;text-decoration:none;color:var(--soft)}
+nav.toc a:hover{color:var(--accent)}nav.toc .l2{margin-top:.7rem}nav.toc .l2 a{color:var(--ink);font-weight:600}nav.toc .l3{padding-left:.8rem}
+nav.toc summary{display:none}
+h1{font-size:clamp(2rem,4.5vw,2.9rem);line-height:1.12;letter-spacing:-.02em;margin:2.4rem 0 1rem;text-wrap:balance}
+.lede{font-size:1.18rem;color:var(--soft);margin:0 0 1.2rem}.folders{font-size:.95rem;border-block:1px solid var(--line);padding:.8rem 0;margin:0 0 2rem}
+h2{font-size:1.75rem;line-height:1.2;letter-spacing:-.01em;margin:4rem 0 1rem;padding-top:1.4rem;border-top:2px solid var(--ink);text-wrap:balance}
+h3{font-size:1.25rem;margin:2.4rem 0 .6rem;line-height:1.3}h4{margin:1.6rem 0 .4rem}
+p,ul,ol{margin:0 0 1rem}li{margin:.25rem 0}
+code,pre{font-family:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace}
+:not(pre)>code{font-size:.86em;background:var(--code);border-radius:3px;padding:.1em .3em;overflow-wrap:anywhere}
+h1 code,h2 code,h3 code{background:none!important;padding:0!important}
+figure{margin:1.2rem 0;border:1px solid var(--line);border-radius:6px;background:var(--panel);overflow:hidden}
+figcaption{display:flex;flex-wrap:wrap;gap:.2rem .9rem;align-items:baseline;padding:.45rem .9rem;border-bottom:1px solid var(--line);font-size:.84rem;color:var(--soft)}
+figcaption b{color:var(--ink);font-family:ui-monospace,"SF Mono",Menlo,monospace;font-weight:600}
+pre{margin:0;padding:.9rem;overflow-x:auto;font-size:.82rem;line-height:1.55;tab-size:4}
+pre i{font-style:normal}.k{color:var(--k)}.s{color:var(--s)}.t{color:var(--t)}.n{color:var(--n)}.c{color:var(--c);font-style:italic!important}.m{color:var(--m)}.a{color:var(--n)}.l{color:var(--n)}
+.run.red{background:var(--redbg);border-color:var(--red)}.run.green{background:var(--greenbg);border-color:var(--green)}
+.run figcaption{border:0;padding-bottom:0}.run.red b{color:var(--red)}.run.green b{color:var(--green)}.run code{background:none!important}
+.run pre{white-space:pre-wrap;overflow-wrap:anywhere}
+aside{margin:1.5rem 0;padding:1rem 1.2rem .3rem;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+aside .lab{margin:0;font-size:.82rem;font-weight:600;color:var(--accent)}aside .ttl{font-weight:600;margin:0 0 .5rem}
+aside.warn .lab{color:var(--red)}aside.differs .lab{color:var(--amber)}aside.try .lab{color:var(--green)}
+aside figure{margin:.8rem 0}
+.tw{overflow-x:auto;margin:0 0 1.2rem}table{border-collapse:collapse;width:100%;font-size:.93rem}th,td{text-align:left;vertical-align:top;padding:.5rem .8rem .5rem 0;border-bottom:1px solid var(--line)}
+.dia{padding:1rem;background:var(--panel)}.dia svg{width:100%;height:auto;display:block}.dia text{font:13px ui-monospace,Menlo,monospace;fill:var(--ink)}.dia .sm{font-size:11.5px;fill:var(--soft)}.dia rect{fill:var(--code);stroke:var(--soft)}.dia .hot rect,.dia rect.hot{stroke:var(--accent);stroke-width:2}.dia path{stroke:var(--soft);fill:none;stroke-width:1.5}.dia marker path{fill:var(--soft);stroke:none}
+@media(max-width:60rem){.wrap{display:block}nav.toc{position:static;max-height:none;padding:1rem 0 0}nav.toc summary{display:list-item;font-weight:600;cursor:pointer}}
+@media print{nav.toc,.top{display:none}.wrap{display:block}pre{white-space:pre-wrap}}
+</style>
+</head>
+<body>
+<div class="top"><a href="index.html">All tutorials</a><a href="1-jira-cli.html">1. Jira CLI</a><a href="2-stackoverflow-axum.html" aria-current="page">2. Axum API</a><a href="3-auth-microservices.html">3. gRPC microservices</a></div>
+<div class="wrap">
+<nav class="toc" aria-label="Contents"><details open><summary>Contents</summary><ul><li class="l2"><a href="#what-you-will-build">What you will build</a></li><li class="l2"><a href="#1-set-up-the-project-and-postgres">1. Set up the project and Postgres</a></li><li class="l3"><a href="#create-the-tables-with-a-migration">Create the tables with a migration</a></li><li class="l2"><a href="#2-model-the-json">2. Model the JSON</a></li><li class="l2"><a href="#3-store-questions">3. Store questions</a></li><li class="l3"><a href="#red-the-trait-a-stub-and-tests-against-real-postgres">Red: the trait, a stub and tests against real Postgres</a></li><li class="l2"><a href="#4-store-answers">4. Store answers</a></li><li class="l2"><a href="#5-a-fake-dao-for-http-tests">5. A fake DAO for HTTP tests</a></li><li class="l2"><a href="#6-the-http-layer">6. The HTTP layer</a></li><li class="l3"><a href="#red-send-requests-without-a-server">Red: send requests without a server</a></li><li class="l3"><a href="#green-errors-handlers-and-routes">Green: errors, handlers and routes</a></li><li class="l2"><a href="#7-run-it-for-real">7. Run it for real</a></li><li class="l2"><a href="#8-axum-next-to-rocket">8. Axum next to Rocket</a></li><li class="l2"><a href="#9-add-a-redis-cache">9. Add a Redis cache</a></li><li class="l3"><a href="#first-close-the-gap-in-the-last-row">First, close the gap in the last row</a></li><li class="l3"><a href="#red-one-test-per-rule">Red: one test per rule</a></li><li class="l3"><a href="#a-first-attempt-cache-the-reads">A first attempt: cache the reads</a></li><li class="l3"><a href="#green-invalidate-after-every-write">Green: invalidate after every write</a></li><li class="l3"><a href="#switch-it-on">Switch it on</a></li><li class="l2"><a href="#where-to-go-next">Where to go next</a></li></ul></details></nav>
+<main><h1>Build a StackOverflow-style API with Axum, test first</h1><p class="lede">A JSON API for questions and answers, stored in Postgres. You build it from an empty folder, from the database up to HTTP, with a failing test before each piece. The last part adds a Redis cache and deals with its hard problem, invalidation.</p><p class="folders">Finished code: <code>stackoverflow-axum/</code> (parts 1 to 7) and <code>stackoverflow-axum-redis/</code> (with part 9), next to this file.</p>
+<h2 id="what-you-will-build">What you will build</h2>
+<div class="tw"><table><thead><tr><th>Request</th><th>JSON body</th><th>Answer</th></tr></thead><tbody><tr><td><code>POST /question</code></td><td><code>title</code>, <code>description</code></td><td>The created question</td></tr><tr><td><code>GET /questions</code></td><td>none</td><td>All questions</td></tr><tr><td><code>DELETE /question</code></td><td><code>question_uuid</code></td><td>200, empty</td></tr><tr><td><code>POST /answer</code></td><td><code>question_uuid</code>, <code>content</code></td><td>The created answer</td></tr><tr><td><code>GET /answers</code></td><td><code>question_uuid</code></td><td>The question's answers</td></tr><tr><td><code>DELETE /answer</code></td><td><code>answer_uuid</code></td><td>200, empty</td></tr></tbody></table></div>
+<figure class="dia"><svg viewBox="0 0 700 90" role="img" aria-label="A request flows from Axum router to handler to DAO trait to Postgres"><defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z"/></marker></defs><rect x="5" y="20" width="130" height="50" rx="5"/><text x="70" y="50" text-anchor="middle">Router</text><rect x="190" y="20" width="130" height="50" rx="5"/><text x="255" y="50" text-anchor="middle">Handler</text><rect class="hot" x="375" y="20" width="130" height="50" rx="5"/><text x="440" y="50" text-anchor="middle">DAO trait</text><rect x="560" y="20" width="130" height="50" rx="5"/><text x="625" y="50" text-anchor="middle">Postgres</text><path d="M135 45H184" marker-end="url(#ar)"/><path d="M320 45H369" marker-end="url(#ar)"/><path d="M505 45H554" marker-end="url(#ar)"/></svg></figure>
+<p>A <strong>DAO</strong> (data access object) is the only code that knows SQL. Handlers see it through a trait, so HTTP tests can run against a fake with no database, and in part 9 a cache can slip in behind the same trait.</p>
+<p>The work follows the TDD cycle: a <strong>red</strong> test that fails, the least code that turns it <strong>green</strong>, then a tidy-up. The red and green panels are real output from running these exact blocks in order.</p>
+<aside class="theory"><p class="lab">Theory</p><p class="ttl">Async in one minute</p><p>A web server mostly waits: for the network, for the database. An <code>async fn</code> returns a <strong>future</strong>, a value describing work that can pause at each <code>.await</code>. Futures do nothing until something polls them, and that something is a <strong>runtime</strong>, here Tokio. While one request waits for Postgres, the thread serves others. Tokio may also move a paused future to another thread, which is why the words <code>Send</code> and <code>Sync</code> appear so often below.</p></aside>
+<h2 id="1-set-up-the-project-and-postgres">1. Set up the project and Postgres</h2>
+<figure class="code"><figcaption><span>Terminal</span></figcaption><pre tabindex="0"><code>cargo new stackoverflow-axum
+cd stackoverflow-axum
+cargo install sqlx-cli
+
+docker run --name stack-overflow-db -e POSTGRES_PASSWORD=postgrespw \
+  -p <i class="n">55008</i>:<i class="n">5432</i> -d postgres:<i class="n">16</i></code></pre></figure>
+<figure class="code"><figcaption><b>Cargo.toml</b><span>write the whole file</span></figcaption><pre tabindex="0"><code>[package]
+name = <i class="s">&quot;stackoverflow-axum&quot;</i>
+version = <i class="s">&quot;0.1.0&quot;</i>
+edition = <i class="s">&quot;2021&quot;</i>
+
+[dependencies]
+axum = <i class="s">&quot;0.7&quot;</i>
+tokio = { version = <i class="s">&quot;1&quot;</i>, features = [<i class="s">&quot;full&quot;</i>] }
+serde = { version = <i class="s">&quot;1&quot;</i>, features = [<i class="s">&quot;derive&quot;</i>] }
+sqlx = { version = <i class="s">&quot;0.8&quot;</i>, features = [<i class="s">&quot;runtime-tokio-rustls&quot;</i>, <i class="s">&quot;postgres&quot;</i>, <i class="s">&quot;time&quot;</i>, <i class="s">&quot;uuid&quot;</i>] }
+async-trait = <i class="s">&quot;0.1&quot;</i>
+thiserror = <i class="s">&quot;2&quot;</i>
+dotenvy = <i class="s">&quot;0.15&quot;</i>
+log = <i class="s">&quot;0.4&quot;</i>
+pretty_env_logger = <i class="s">&quot;0.5&quot;</i>
+
+[dev-dependencies]
+serde_json = <i class="s">&quot;1&quot;</i>
+tower = { version = <i class="s">&quot;0.5&quot;</i>, features = [<i class="s">&quot;util&quot;</i>] }
+http-body-util = <i class="s">&quot;0.1&quot;</i></code></pre></figure>
+<figure class="code"><figcaption><b>.env</b><span>write the whole file</span></figcaption><pre tabindex="0"><code>DATABASE_URL=postgres://postgres:postgrespw@localhost:55008/postgres
+RUST_LOG=info</code></pre></figure>
+<aside class="warn"><p class="lab">Watch out</p><p class="ttl">Real secrets don't belong in git</p><p>This password only opens a throwaway container on your machine. For anything real, add <code>.env</code> to <code>.gitignore</code>.</p></aside>
+<h3 id="create-the-tables-with-a-migration">Create the tables with a migration</h3>
+<p>A <strong>migration</strong> is a numbered SQL script that changes the schema. Keeping them in the repository means every machine can rebuild the same database. The <code>down</code> file undoes the <code>up</code> file.</p>
+<figure class="code"><figcaption><b>migrations/0001_setup.up.sql</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">CREATE</i> <i class="k">TABLE</i> <i class="k">IF</i> <i class="k">NOT</i> <i class="k">EXISTS</i> questions (
+    question_uuid <i class="k">uuid</i> <i class="k">PRIMARY</i> <i class="k">KEY</i> <i class="k">DEFAULT</i> gen_random_uuid(),
+    title <i class="k">VARCHAR</i>(<i class="n">255</i>) <i class="k">NOT</i> <i class="k">NULL</i>,
+    description <i class="k">VARCHAR</i>(<i class="n">255</i>) <i class="k">NOT</i> <i class="k">NULL</i>,
+    created_at <i class="k">TIMESTAMP</i> <i class="k">NOT</i> <i class="k">NULL</i> <i class="k">DEFAULT</i> CURRENT_TIMESTAMP
+);
+
+<i class="k">CREATE</i> <i class="k">TABLE</i> <i class="k">IF</i> <i class="k">NOT</i> <i class="k">EXISTS</i> answers (
+    answer_uuid <i class="k">uuid</i> <i class="k">PRIMARY</i> <i class="k">KEY</i> <i class="k">DEFAULT</i> gen_random_uuid(),
+    question_uuid <i class="k">uuid</i> <i class="k">NOT</i> <i class="k">NULL</i> <i class="k">REFERENCES</i> questions (question_uuid) <i class="k">ON</i> <i class="k">DELETE</i> <i class="k">CASCADE</i>,
+    content <i class="k">VARCHAR</i>(<i class="n">255</i>) <i class="k">NOT</i> <i class="k">NULL</i>,
+    created_at <i class="k">TIMESTAMP</i> <i class="k">NOT</i> <i class="k">NULL</i> <i class="k">DEFAULT</i> CURRENT_TIMESTAMP
+);</code></pre></figure>
+<figure class="code"><figcaption><b>migrations/0001_setup.down.sql</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">DROP</i> <i class="k">TABLE</i> <i class="k">IF</i> <i class="k">EXISTS</i> questions, answers;</code></pre></figure>
+<figure class="code"><figcaption><span>Terminal</span></figcaption><pre tabindex="0"><code>sqlx migrate run</code></pre></figure>
+<p>The database does real work here. <code>REFERENCES</code> rejects an answer to a question that doesn't exist, and <code>ON DELETE CASCADE</code> removes a question's answers along with it. Remember that cascade. It causes trouble in part 9.</p>
+<h2 id="2-model-the-json">2. Model the JSON</h2>
+<h3 id="red">Red</h3>
+<figure class="code"><figcaption><b>src/main.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">mod</i> models;
+
+<i class="k">fn</i> <i class="f">main</i>() {}</code></pre></figure>
+<figure class="code"><figcaption><b>src/models.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="a">#[cfg(test)]</i>
+<i class="k">mod</i> tests {
+    <i class="k">use</i> <i class="k">super</i>::*;
+    <i class="k">use</i> serde_json::json;
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">question_should_be_read_from_json</i>() {
+        <i class="k">let</i> question: <i class="t">Question</i> =
+            serde_json::<i class="f">from_value</i>(<i class="m">json!</i>({ <i class="s">&quot;title&quot;</i>: <i class="s">&quot;T&quot;</i>, <i class="s">&quot;description&quot;</i>: <i class="s">&quot;D&quot;</i> })).<i class="f">unwrap</i>();
+        <i class="m">assert_eq!</i>(question.title, <i class="s">&quot;T&quot;</i>);
+        <i class="m">assert!</i>(serde_json::from_value::&lt;<i class="t">Question</i>&gt;(<i class="m">json!</i>({ <i class="s">&quot;title&quot;</i>: <i class="s">&quot;T&quot;</i> })).<i class="f">is_err</i>());
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">answer_detail_should_be_written_as_json</i>() {
+        <i class="k">let</i> detail = <i class="t">AnswerDetail</i> {
+            answer_uuid: <i class="s">&quot;a&quot;</i>.<i class="f">to_owned</i>(),
+            question_uuid: <i class="s">&quot;q&quot;</i>.<i class="f">to_owned</i>(),
+            content: <i class="s">&quot;C&quot;</i>.<i class="f">to_owned</i>(),
+            created_at: <i class="s">&quot;now&quot;</i>.<i class="f">to_owned</i>(),
+        };
+        <i class="m">assert_eq!</i>(
+            serde_json::<i class="f">to_value</i>(detail).<i class="f">unwrap</i>(),
+            <i class="m">json!</i>({ <i class="s">&quot;answer_uuid&quot;</i>: <i class="s">&quot;a&quot;</i>, <i class="s">&quot;question_uuid&quot;</i>: <i class="s">&quot;q&quot;</i>, <i class="s">&quot;content&quot;</i>: <i class="s">&quot;C&quot;</i>, <i class="s">&quot;created_at&quot;</i>: <i class="s">&quot;now&quot;</i> })
+        );
+    }
+}</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test</code></figcaption><pre tabindex="0">error[E0425]: cannot find type `Question` in this scope
+error[E0422]: cannot find struct, variant or union type `AnswerDetail` in this scope
+error: could not compile `stackoverflow-axum` (bin &quot;stackoverflow-axum&quot; test) due to 3 previous errors; 1 warning emitted</pre></figure>
+<h3 id="green">Green</h3>
+<figure class="code"><figcaption><b>src/models.rs</b><span>add at the top of the file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> serde::{<i class="t">Deserialize</i>, <i class="t">Serialize</i>};
+<i class="k">use</i> thiserror::<i class="t">Error</i>;
+
+<i class="c">/// What a client sends to create a question.</i>
+<i class="a">#[derive(Serialize, Deserialize, Debug, Clone)]</i>
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">Question</i> {
+    <i class="k">pub</i> title: <i class="t">String</i>,
+    <i class="k">pub</i> description: <i class="t">String</i>,
+}
+
+<i class="c">/// What the API returns: the same data plus what the database generated.</i>
+<i class="a">#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]</i>
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">QuestionDetail</i> {
+    <i class="k">pub</i> question_uuid: <i class="t">String</i>,
+    <i class="k">pub</i> title: <i class="t">String</i>,
+    <i class="k">pub</i> description: <i class="t">String</i>,
+    <i class="k">pub</i> created_at: <i class="t">String</i>,
+}
+
+<i class="a">#[derive(Serialize, Deserialize, Debug, Clone)]</i>
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">QuestionId</i> {
+    <i class="k">pub</i> question_uuid: <i class="t">String</i>,
+}
+
+<i class="a">#[derive(Serialize, Deserialize, Debug, Clone)]</i>
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">Answer</i> {
+    <i class="k">pub</i> question_uuid: <i class="t">String</i>,
+    <i class="k">pub</i> content: <i class="t">String</i>,
+}
+
+<i class="a">#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]</i>
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">AnswerDetail</i> {
+    <i class="k">pub</i> answer_uuid: <i class="t">String</i>,
+    <i class="k">pub</i> question_uuid: <i class="t">String</i>,
+    <i class="k">pub</i> content: <i class="t">String</i>,
+    <i class="k">pub</i> created_at: <i class="t">String</i>,
+}
+
+<i class="a">#[derive(Serialize, Deserialize, Debug, Clone)]</i>
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">AnswerId</i> {
+    <i class="k">pub</i> answer_uuid: <i class="t">String</i>,
+}
+
+<i class="a">#[derive(Error, Debug)]</i>
+<i class="k">pub</i> <i class="k">enum</i> <i class="t">DBError</i> {
+    <i class="a">#[error(&quot;Invalid UUID provided: {0}&quot;)]</i>
+    <i class="t">InvalidUUID</i>(<i class="t">String</i>),
+    <i class="a">#[error(&quot;Database error occurred&quot;)]</i>
+    <i class="t">Other</i>(<i class="a">#[from]</i> sqlx::<i class="t">Error</i>),
+}
+</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test</code></figcaption><pre tabindex="0">test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<p><code>Question</code> and <code>QuestionDetail</code> are separate types on purpose. A client can't send its own <code>question_uuid</code>, because the input type has no such field. The type system enforces the rule, so no check is needed.</p>
+<p><code>DBError</code> has two variants because callers need to tell two cases apart: "the client sent a bad id" and "something broke". <code>thiserror</code> writes the <code>Display</code> and <code>Error</code> implementations, and <code>#[from]</code> lets <code>?</code> turn a <code>sqlx::Error</code> into a <code>DBError</code>.</p>
+<h2 id="3-store-questions">3. Store questions</h2>
+<h3 id="red-the-trait-a-stub-and-tests-against-real-postgres">Red: the trait, a stub and tests against real Postgres</h3>
+<p>A fake database would accept SQL that the real one rejects, so DAO tests use the real thing.</p>
+<figure class="code"><figcaption><b>src/persistence/mod.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> sqlx::types::<i class="t">Uuid</i>;
+
+<i class="k">use</i> <i class="k">crate</i>::models::<i class="t">DBError</i>;
+
+<i class="k">pub</i> <i class="k">mod</i> questions_dao;
+
+<i class="c">/// Clients send ids as text. Reject bad ones before they reach the database.</i>
+<i class="k">pub</i> <i class="k">fn</i> <i class="f">parse_uuid</i>(text: &amp;str) -&gt; <i class="t">Result</i>&lt;<i class="t">Uuid</i>, <i class="t">DBError</i>&gt; {
+    <i class="t">Uuid</i>::<i class="f">parse_str</i>(text).<i class="f">map_err</i>(|_| <i class="t">DBError</i>::<i class="t">InvalidUUID</i>(text.<i class="f">to_owned</i>()))
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/persistence/questions_dao.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> async_trait::async_trait;
+<i class="k">use</i> sqlx::<i class="t">PgPool</i>;
+
+<i class="k">use</i> <i class="k">super</i>::parse_uuid;
+<i class="k">use</i> <i class="k">crate</i>::models::{<i class="t">DBError</i>, <i class="t">Question</i>, <i class="t">QuestionDetail</i>};
+
+<i class="a">#[async_trait]</i>
+<i class="k">pub</i> <i class="k">trait</i> <i class="t">QuestionsDao</i>: <i class="t">Send</i> + <i class="t">Sync</i> {
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">create_question</i>(&amp;<i class="k">self</i>, question: <i class="t">Question</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">QuestionDetail</i>, <i class="t">DBError</i>&gt;;
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">delete_question</i>(&amp;<i class="k">self</i>, question_uuid: <i class="t">String</i>) -&gt; <i class="t">Result</i>&lt;(), <i class="t">DBError</i>&gt;;
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">get_questions</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">Vec</i>&lt;<i class="t">QuestionDetail</i>&gt;, <i class="t">DBError</i>&gt;;
+}
+
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">QuestionsDaoImpl</i> {
+    db: <i class="t">PgPool</i>,
+}
+
+<i class="k">impl</i> <i class="t">QuestionsDaoImpl</i> {
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">new</i>(db: <i class="t">PgPool</i>) -&gt; <i class="k">Self</i> {
+        <i class="k">Self</i> { db }
+    }
+}
+
+<i class="a">#[async_trait]</i>
+<i class="k">impl</i> <i class="t">QuestionsDao</i> <i class="k">for</i> <i class="t">QuestionsDaoImpl</i> {
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">create_question</i>(&amp;<i class="k">self</i>, question: <i class="t">Question</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">QuestionDetail</i>, <i class="t">DBError</i>&gt; {
+        <i class="m">todo!</i>()
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">delete_question</i>(&amp;<i class="k">self</i>, question_uuid: <i class="t">String</i>) -&gt; <i class="t">Result</i>&lt;(), <i class="t">DBError</i>&gt; {
+        <i class="m">todo!</i>()
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">get_questions</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">Vec</i>&lt;<i class="t">QuestionDetail</i>&gt;, <i class="t">DBError</i>&gt; {
+        <i class="m">todo!</i>()
+    }
+}
+
+<i class="a">#[cfg(test)]</i>
+<i class="k">mod</i> tests {
+    <i class="k">use</i> <i class="k">super</i>::*;
+
+    <i class="k">fn</i> <i class="f">question</i>() -&gt; <i class="t">Question</i> {
+        <i class="t">Question</i> { title: <i class="s">&quot;title&quot;</i>.<i class="f">to_owned</i>(), description: <i class="s">&quot;description&quot;</i>.<i class="f">to_owned</i>() }
+    }
+
+    <i class="a">#[sqlx::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">created_question_should_be_listed</i>(pool: <i class="t">PgPool</i>) {
+        <i class="k">let</i> dao = <i class="t">QuestionsDaoImpl</i>::<i class="f">new</i>(pool);
+
+        <i class="k">let</i> created = dao.<i class="f">create_question</i>(<i class="f">question</i>()).<i class="k">await</i>.<i class="f">unwrap</i>();
+
+        <i class="m">assert_eq!</i>(created.title, <i class="s">&quot;title&quot;</i>);
+        <i class="m">assert_eq!</i>(dao.<i class="f">get_questions</i>().<i class="k">await</i>.<i class="f">unwrap</i>(), <i class="m">vec!</i>[created]);
+    }
+
+    <i class="a">#[sqlx::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">deleted_question_should_be_gone</i>(pool: <i class="t">PgPool</i>) {
+        <i class="k">let</i> dao = <i class="t">QuestionsDaoImpl</i>::<i class="f">new</i>(pool);
+        <i class="k">let</i> created = dao.<i class="f">create_question</i>(<i class="f">question</i>()).<i class="k">await</i>.<i class="f">unwrap</i>();
+
+        dao.<i class="f">delete_question</i>(created.question_uuid).<i class="k">await</i>.<i class="f">unwrap</i>();
+
+        <i class="m">assert!</i>(dao.<i class="f">get_questions</i>().<i class="k">await</i>.<i class="f">unwrap</i>().<i class="f">is_empty</i>());
+    }
+
+    <i class="a">#[sqlx::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">malformed_uuid_should_be_reported</i>(pool: <i class="t">PgPool</i>) {
+        <i class="k">let</i> result = <i class="t">QuestionsDaoImpl</i>::<i class="f">new</i>(pool).<i class="f">delete_question</i>(<i class="s">&quot;malformed&quot;</i>.<i class="f">to_owned</i>()).<i class="k">await</i>;
+        <i class="m">assert!</i>(<i class="m">matches!</i>(result, <i class="t">Err</i>(<i class="t">DBError</i>::<i class="t">InvalidUUID</i>(_))));
+    }
+
+    <i class="a">#[sqlx::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">database_failure_should_be_reported</i>(pool: <i class="t">PgPool</i>) {
+        <i class="k">let</i> dao = <i class="t">QuestionsDaoImpl</i>::<i class="f">new</i>(pool.<i class="f">clone</i>());
+        pool.<i class="f">close</i>().<i class="k">await</i>;
+        <i class="m">assert!</i>(<i class="m">matches!</i>(dao.<i class="f">get_questions</i>().<i class="k">await</i>, <i class="t">Err</i>(<i class="t">DBError</i>::<i class="t">Other</i>(_))));
+        <i class="m">assert!</i>(<i class="m">matches!</i>(dao.<i class="f">create_question</i>(<i class="f">question</i>()).<i class="k">await</i>, <i class="t">Err</i>(<i class="t">DBError</i>::<i class="t">Other</i>(_))));
+    }
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/main.rs</b><span>replace the line <code>mod models;</code></span></figcaption><pre tabindex="0"><code><i class="k">mod</i> models;
+<i class="k">mod</i> persistence;</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test questions_dao</code></figcaption><pre tabindex="0">test persistence::questions_dao::tests::created_question_should_be_listed ... FAILED
+test persistence::questions_dao::tests::deleted_question_should_be_gone ... FAILED
+test persistence::questions_dao::tests::database_failure_should_be_reported ... FAILED
+test persistence::questions_dao::tests::malformed_uuid_should_be_reported ... FAILED
+  not yet implemented
+  not yet implemented
+  not yet implemented
+test result: FAILED. 0 passed; 4 failed; 0 ignored; 0 measured; 2 filtered out</pre></figure>
+<aside class="theory"><p class="lab">Theory</p><p class="ttl">What <code>#[sqlx::test]</code> gives you</p><p>For every test it creates a <strong>new, empty database</strong>, runs your migrations in it, hands you a pool, and drops the database if the test passes. Tests can run in parallel and never see each other's rows. It needs <code>DATABASE_URL</code> and a running server.</p></aside>
+<aside class="theory"><p class="lab">Theory</p><p class="ttl">Why <code>#[async_trait]</code>?</p><p>Rust supports <code>async fn</code> in traits directly, but not yet through <code>dyn Trait</code>: each implementation returns a future of a different size, which a vtable can't describe. The <code>async_trait</code> macro rewrites the method to return a boxed future, <code>Pin&lt;Box&lt;dyn Future + Send&gt;&gt;</code>. The price is one small heap allocation per call, which is nothing next to a database round trip.</p>
+<p><code>QuestionsDao: Send + Sync</code> is a <strong>supertrait bound</strong>. It promises that any implementation can be shared between Tokio's threads.</p></aside>
+<h3 id="green-2">Green</h3>
+<figure class="code"><figcaption><b>src/persistence/questions_dao.rs</b><span>replace <code>impl QuestionsDao for QuestionsDaoImpl</code></span></figcaption><pre tabindex="0"><code><i class="k">impl</i> <i class="t">QuestionsDao</i> <i class="k">for</i> <i class="t">QuestionsDaoImpl</i> {
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">create_question</i>(&amp;<i class="k">self</i>, question: <i class="t">Question</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">QuestionDetail</i>, <i class="t">DBError</i>&gt; {
+        <i class="k">let</i> record = sqlx::<i class="m">query!</i>(
+            <i class="s">&quot;INSERT INTO questions (title, description) VALUES ($1, $2) RETURNING *&quot;</i>,
+            question.title,
+            question.description
+        )
+        .<i class="f">fetch_one</i>(&amp;<i class="k">self</i>.db)
+        .<i class="k">await</i>?;
+
+        <i class="t">Ok</i>(<i class="t">QuestionDetail</i> {
+            question_uuid: record.question_uuid.<i class="f">to_string</i>(),
+            title: record.title,
+            description: record.description,
+            created_at: record.created_at.<i class="f">to_string</i>(),
+        })
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">delete_question</i>(&amp;<i class="k">self</i>, question_uuid: <i class="t">String</i>) -&gt; <i class="t">Result</i>&lt;(), <i class="t">DBError</i>&gt; {
+        <i class="k">let</i> uuid = <i class="f">parse_uuid</i>(&amp;question_uuid)?;
+        sqlx::<i class="m">query!</i>(<i class="s">&quot;DELETE FROM questions WHERE question_uuid = $1&quot;</i>, uuid)
+            .<i class="f">execute</i>(&amp;<i class="k">self</i>.db)
+            .<i class="k">await</i>?;
+        <i class="t">Ok</i>(())
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">get_questions</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">Vec</i>&lt;<i class="t">QuestionDetail</i>&gt;, <i class="t">DBError</i>&gt; {
+        <i class="k">let</i> records = sqlx::<i class="m">query!</i>(<i class="s">&quot;SELECT * FROM questions ORDER BY created_at&quot;</i>)
+            .<i class="f">fetch_all</i>(&amp;<i class="k">self</i>.db)
+            .<i class="k">await</i>?;
+
+        <i class="t">Ok</i>(records
+            .<i class="f">into_iter</i>()
+            .<i class="f">map</i>(|r| <i class="t">QuestionDetail</i> {
+                question_uuid: r.question_uuid.<i class="f">to_string</i>(),
+                title: r.title,
+                description: r.description,
+                created_at: r.created_at.<i class="f">to_string</i>(),
+            })
+            .<i class="f">collect</i>())
+    }
+}</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test</code></figcaption><pre tabindex="0">test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<ul><li><strong><code>query!</code> checks your SQL while compiling.</strong> It connects to <code>DATABASE_URL</code>, asks Postgres about the statement, and generates a struct with typed fields. Misspell a column and the build fails. That is why the migration had to run first.</li><li><strong><code>$1</code> and <code>$2</code> are parameters</strong>, sent separately from the SQL text. User input is never treated as SQL, which prevents SQL injection.</li><li><strong><code>RETURNING *</code></strong> hands back the inserted row, including the generated id and time, without a second query.</li><li><strong><code>into_iter()</code></strong> gives ownership of each record, so the strings are moved. The original uses <code>iter()</code> and has to clone them.</li></ul>
+<h2 id="4-store-answers">4. Store answers</h2>
+<h3 id="red-2">Red</h3>
+<p>The interesting case: a well-formed question id that doesn't exist. Only Postgres can know that, through the foreign key.</p>
+<figure class="code"><figcaption><b>src/persistence/mod.rs</b><span>replace the line <code>pub mod questions_dao;</code></span></figcaption><pre tabindex="0"><code><i class="k">pub</i> <i class="k">mod</i> answers_dao;
+<i class="k">pub</i> <i class="k">mod</i> questions_dao;</code></pre></figure>
+<figure class="code"><figcaption><b>src/persistence/answers_dao.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> async_trait::async_trait;
+<i class="k">use</i> sqlx::<i class="t">PgPool</i>;
+
+<i class="k">use</i> <i class="k">super</i>::parse_uuid;
+<i class="k">use</i> <i class="k">crate</i>::models::{<i class="t">Answer</i>, <i class="t">AnswerDetail</i>, <i class="t">DBError</i>};
+
+<i class="a">#[async_trait]</i>
+<i class="k">pub</i> <i class="k">trait</i> <i class="t">AnswersDao</i>: <i class="t">Send</i> + <i class="t">Sync</i> {
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">create_answer</i>(&amp;<i class="k">self</i>, answer: <i class="t">Answer</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">AnswerDetail</i>, <i class="t">DBError</i>&gt;;
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">delete_answer</i>(&amp;<i class="k">self</i>, answer_uuid: <i class="t">String</i>) -&gt; <i class="t">Result</i>&lt;(), <i class="t">DBError</i>&gt;;
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">get_answers</i>(&amp;<i class="k">self</i>, question_uuid: <i class="t">String</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">Vec</i>&lt;<i class="t">AnswerDetail</i>&gt;, <i class="t">DBError</i>&gt;;
+}
+
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">AnswersDaoImpl</i> {
+    db: <i class="t">PgPool</i>,
+}
+
+<i class="k">impl</i> <i class="t">AnswersDaoImpl</i> {
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">new</i>(db: <i class="t">PgPool</i>) -&gt; <i class="k">Self</i> {
+        <i class="k">Self</i> { db }
+    }
+}
+
+<i class="a">#[async_trait]</i>
+<i class="k">impl</i> <i class="t">AnswersDao</i> <i class="k">for</i> <i class="t">AnswersDaoImpl</i> {
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">create_answer</i>(&amp;<i class="k">self</i>, answer: <i class="t">Answer</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">AnswerDetail</i>, <i class="t">DBError</i>&gt; {
+        <i class="m">todo!</i>()
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">delete_answer</i>(&amp;<i class="k">self</i>, answer_uuid: <i class="t">String</i>) -&gt; <i class="t">Result</i>&lt;(), <i class="t">DBError</i>&gt; {
+        <i class="m">todo!</i>()
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">get_answers</i>(&amp;<i class="k">self</i>, question_uuid: <i class="t">String</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">Vec</i>&lt;<i class="t">AnswerDetail</i>&gt;, <i class="t">DBError</i>&gt; {
+        <i class="m">todo!</i>()
+    }
+}
+
+<i class="a">#[cfg(test)]</i>
+<i class="k">mod</i> tests {
+    <i class="k">use</i> <i class="k">super</i>::*;
+    <i class="k">use</i> <i class="k">crate</i>::{
+        models::<i class="t">Question</i>,
+        persistence::questions_dao::{<i class="t">QuestionsDao</i>, <i class="t">QuestionsDaoImpl</i>},
+    };
+
+    <i class="k">const</i> <i class="t">UNKNOWN_UUID</i>: &amp;str = <i class="s">&quot;a22abcd2-22ab-2222-a22b-2abc2a2b22cc&quot;</i>;
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">new_question</i>(pool: &amp;<i class="t">PgPool</i>) -&gt; <i class="t">String</i> {
+        <i class="t">QuestionsDaoImpl</i>::<i class="f">new</i>(pool.<i class="f">clone</i>())
+            .<i class="f">create_question</i>(<i class="t">Question</i> { title: <i class="s">&quot;t&quot;</i>.<i class="f">to_owned</i>(), description: <i class="s">&quot;d&quot;</i>.<i class="f">to_owned</i>() })
+            .<i class="k">await</i>
+            .<i class="f">unwrap</i>()
+            .question_uuid
+    }
+
+    <i class="k">fn</i> <i class="f">answer_to</i>(question_uuid: &amp;str) -&gt; <i class="t">Answer</i> {
+        <i class="t">Answer</i> { question_uuid: question_uuid.<i class="f">to_owned</i>(), content: <i class="s">&quot;content&quot;</i>.<i class="f">to_owned</i>() }
+    }
+
+    <i class="a">#[sqlx::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">created_answer_should_be_listed_under_its_question</i>(pool: <i class="t">PgPool</i>) {
+        <i class="k">let</i> question = <i class="f">new_question</i>(&amp;pool).<i class="k">await</i>;
+        <i class="k">let</i> other_question = <i class="f">new_question</i>(&amp;pool).<i class="k">await</i>;
+        <i class="k">let</i> dao = <i class="t">AnswersDaoImpl</i>::<i class="f">new</i>(pool);
+
+        <i class="k">let</i> created = dao.<i class="f">create_answer</i>(<i class="f">answer_to</i>(&amp;question)).<i class="k">await</i>.<i class="f">unwrap</i>();
+
+        <i class="m">assert_eq!</i>(dao.<i class="f">get_answers</i>(question).<i class="k">await</i>.<i class="f">unwrap</i>(), <i class="m">vec!</i>[created]);
+        <i class="m">assert!</i>(dao.<i class="f">get_answers</i>(other_question).<i class="k">await</i>.<i class="f">unwrap</i>().<i class="f">is_empty</i>());
+    }
+
+    <i class="a">#[sqlx::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">deleted_answer_should_be_gone</i>(pool: <i class="t">PgPool</i>) {
+        <i class="k">let</i> question = <i class="f">new_question</i>(&amp;pool).<i class="k">await</i>;
+        <i class="k">let</i> dao = <i class="t">AnswersDaoImpl</i>::<i class="f">new</i>(pool);
+        <i class="k">let</i> created = dao.<i class="f">create_answer</i>(<i class="f">answer_to</i>(&amp;question)).<i class="k">await</i>.<i class="f">unwrap</i>();
+
+        dao.<i class="f">delete_answer</i>(created.answer_uuid).<i class="k">await</i>.<i class="f">unwrap</i>();
+
+        <i class="m">assert!</i>(dao.<i class="f">get_answers</i>(question).<i class="k">await</i>.<i class="f">unwrap</i>().<i class="f">is_empty</i>());
+    }
+
+    <i class="a">#[sqlx::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">bad_ids_should_be_reported</i>(pool: <i class="t">PgPool</i>) {
+        <i class="k">let</i> dao = <i class="t">AnswersDaoImpl</i>::<i class="f">new</i>(pool);
+        <i class="k">let</i> bad = <i class="s">&quot;malformed&quot;</i>;
+
+        <i class="k">for</i> result <i class="k">in</i> [
+            dao.<i class="f">create_answer</i>(<i class="f">answer_to</i>(bad)).<i class="k">await</i>.<i class="f">map</i>(|_| ()),
+            dao.<i class="f">create_answer</i>(<i class="f">answer_to</i>(<i class="t">UNKNOWN_UUID</i>)).<i class="k">await</i>.<i class="f">map</i>(|_| ()),
+            dao.<i class="f">delete_answer</i>(bad.<i class="f">to_owned</i>()).<i class="k">await</i>,
+            dao.<i class="f">get_answers</i>(bad.<i class="f">to_owned</i>()).<i class="k">await</i>.<i class="f">map</i>(|_| ()),
+        ] {
+            <i class="m">assert!</i>(<i class="m">matches!</i>(result, <i class="t">Err</i>(<i class="t">DBError</i>::<i class="t">InvalidUUID</i>(_))), <i class="s">&quot;{result:?}&quot;</i>);
+        }
+    }
+
+    <i class="a">#[sqlx::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">database_failure_should_be_reported</i>(pool: <i class="t">PgPool</i>) {
+        <i class="k">let</i> dao = <i class="t">AnswersDaoImpl</i>::<i class="f">new</i>(pool.<i class="f">clone</i>());
+        pool.<i class="f">close</i>().<i class="k">await</i>;
+        <i class="k">let</i> result = dao.<i class="f">create_answer</i>(<i class="f">answer_to</i>(<i class="t">UNKNOWN_UUID</i>)).<i class="k">await</i>;
+        <i class="m">assert!</i>(<i class="m">matches!</i>(result, <i class="t">Err</i>(<i class="t">DBError</i>::<i class="t">Other</i>(_))));
+    }
+}</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test answers_dao</code></figcaption><pre tabindex="0">test persistence::answers_dao::tests::bad_ids_should_be_reported ... FAILED
+test persistence::answers_dao::tests::database_failure_should_be_reported ... FAILED
+test persistence::answers_dao::tests::deleted_answer_should_be_gone ... FAILED
+test persistence::answers_dao::tests::created_answer_should_be_listed_under_its_question ... FAILED
+  not yet implemented
+  not yet implemented
+  not yet implemented
+test result: FAILED. 0 passed; 4 failed; 0 ignored; 0 measured; 6 filtered out</pre></figure>
+<h3 id="green-3">Green</h3>
+<figure class="code"><figcaption><b>src/persistence/answers_dao.rs</b><span>replace <code>impl AnswersDao for AnswersDaoImpl</code></span></figcaption><pre tabindex="0"><code><i class="k">impl</i> <i class="t">AnswersDao</i> <i class="k">for</i> <i class="t">AnswersDaoImpl</i> {
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">create_answer</i>(&amp;<i class="k">self</i>, answer: <i class="t">Answer</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">AnswerDetail</i>, <i class="t">DBError</i>&gt; {
+        <i class="k">let</i> uuid = <i class="f">parse_uuid</i>(&amp;answer.question_uuid)?;
+
+        <i class="k">let</i> record = sqlx::<i class="m">query!</i>(
+            <i class="s">&quot;INSERT INTO answers (question_uuid, content) VALUES ($1, $2) RETURNING *&quot;</i>,
+            uuid,
+            answer.content
+        )
+        .<i class="f">fetch_one</i>(&amp;<i class="k">self</i>.db)
+        .<i class="k">await</i>
+        .<i class="f">map_err</i>(|error| <i class="k">match</i> error {
+            sqlx::<i class="t">Error</i>::<i class="t">Database</i>(e) <i class="k">if</i> e.<i class="f">is_foreign_key_violation</i>() =&gt; {
+                <i class="t">DBError</i>::<i class="t">InvalidUUID</i>(answer.question_uuid)
+            }
+            other =&gt; <i class="t">DBError</i>::<i class="t">Other</i>(other),
+        })?;
+
+        <i class="t">Ok</i>(<i class="t">AnswerDetail</i> {
+            answer_uuid: record.answer_uuid.<i class="f">to_string</i>(),
+            question_uuid: record.question_uuid.<i class="f">to_string</i>(),
+            content: record.content,
+            created_at: record.created_at.<i class="f">to_string</i>(),
+        })
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">delete_answer</i>(&amp;<i class="k">self</i>, answer_uuid: <i class="t">String</i>) -&gt; <i class="t">Result</i>&lt;(), <i class="t">DBError</i>&gt; {
+        <i class="k">let</i> uuid = <i class="f">parse_uuid</i>(&amp;answer_uuid)?;
+        sqlx::<i class="m">query!</i>(<i class="s">&quot;DELETE FROM answers WHERE answer_uuid = $1&quot;</i>, uuid)
+            .<i class="f">execute</i>(&amp;<i class="k">self</i>.db)
+            .<i class="k">await</i>?;
+        <i class="t">Ok</i>(())
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">get_answers</i>(&amp;<i class="k">self</i>, question_uuid: <i class="t">String</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">Vec</i>&lt;<i class="t">AnswerDetail</i>&gt;, <i class="t">DBError</i>&gt; {
+        <i class="k">let</i> uuid = <i class="f">parse_uuid</i>(&amp;question_uuid)?;
+        <i class="k">let</i> records = sqlx::<i class="m">query!</i>(
+            <i class="s">&quot;SELECT * FROM answers WHERE question_uuid = $1 ORDER BY created_at&quot;</i>,
+            uuid
+        )
+        .<i class="f">fetch_all</i>(&amp;<i class="k">self</i>.db)
+        .<i class="k">await</i>?;
+
+        <i class="t">Ok</i>(records
+            .<i class="f">into_iter</i>()
+            .<i class="f">map</i>(|r| <i class="t">AnswerDetail</i> {
+                answer_uuid: r.answer_uuid.<i class="f">to_string</i>(),
+                question_uuid: r.question_uuid.<i class="f">to_string</i>(),
+                content: r.content,
+                created_at: r.created_at.<i class="f">to_string</i>(),
+            })
+            .<i class="f">collect</i>())
+    }
+}</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test</code></figcaption><pre tabindex="0">test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<p>It would be tempting to check with a <code>SELECT</code> whether the question exists, then insert. Another request could delete the question between the two statements. Trying the insert and reading the error has no such gap.</p>
+<p><code>if e.is_foreign_key_violation()</code> is a <strong>match guard</strong>. The original compares the raw Postgres code <code>23503</code>, which means the same thing.</p>
+<h2 id="5-a-fake-dao-for-http-tests">5. A fake DAO for HTTP tests</h2>
+<p>The HTTP layer has its own questions: which status code, which body, what happens on bad input. Postgres is irrelevant to those, so write a small in-memory stand-in that can also pretend to be broken.</p>
+<figure class="code"><figcaption><b>src/test_support.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> std::sync::<i class="t">Mutex</i>;
+
+<i class="k">use</i> async_trait::async_trait;
+<i class="k">use</i> sqlx::types::<i class="t">Uuid</i>;
+
+<i class="k">use</i> <i class="k">crate</i>::{
+    models::*,
+    persistence::{answers_dao::<i class="t">AnswersDao</i>, parse_uuid, questions_dao::<i class="t">QuestionsDao</i>},
+};
+
+<i class="c">/// An in-memory stand-in for both DAOs.</i>
+<i class="a">#[derive(Default)]</i>
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">FakeDao</i> {
+    questions: <i class="t">Mutex</i>&lt;<i class="t">Vec</i>&lt;<i class="t">QuestionDetail</i>&gt;&gt;,
+    answers: <i class="t">Mutex</i>&lt;<i class="t">Vec</i>&lt;<i class="t">AnswerDetail</i>&gt;&gt;,
+    is_broken: bool,
+}
+
+<i class="k">impl</i> <i class="t">FakeDao</i> {
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">broken</i>() -&gt; <i class="k">Self</i> {
+        <i class="k">Self</i> { is_broken: <i class="k">true</i>, ..<i class="t">Default</i>::<i class="f">default</i>() }
+    }
+
+    <i class="k">fn</i> <i class="f">check</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Result</i>&lt;(), <i class="t">DBError</i>&gt; {
+        <i class="k">if</i> <i class="k">self</i>.is_broken { <i class="t">Err</i>(<i class="t">DBError</i>::<i class="t">Other</i>(sqlx::<i class="t">Error</i>::<i class="t">PoolClosed</i>)) } <i class="k">else</i> { <i class="t">Ok</i>(()) }
+    }
+}
+
+<i class="a">#[async_trait]</i>
+<i class="k">impl</i> <i class="t">QuestionsDao</i> <i class="k">for</i> <i class="t">FakeDao</i> {
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">create_question</i>(&amp;<i class="k">self</i>, question: <i class="t">Question</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">QuestionDetail</i>, <i class="t">DBError</i>&gt; {
+        <i class="k">self</i>.<i class="f">check</i>()?;
+        <i class="k">let</i> <i class="k">mut</i> questions = <i class="k">self</i>.questions.<i class="f">lock</i>().<i class="f">unwrap</i>();
+        <i class="k">let</i> detail = <i class="t">QuestionDetail</i> {
+            question_uuid: <i class="t">Uuid</i>::<i class="f">from_u128</i>(0xA000 + questions.<i class="f">len</i>() <i class="k">as</i> u128).<i class="f">to_string</i>(),
+            title: question.title,
+            description: question.description,
+            created_at: <i class="s">&quot;now&quot;</i>.<i class="f">to_owned</i>(),
+        };
+        questions.<i class="f">push</i>(detail.<i class="f">clone</i>());
+        <i class="t">Ok</i>(detail)
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">delete_question</i>(&amp;<i class="k">self</i>, question_uuid: <i class="t">String</i>) -&gt; <i class="t">Result</i>&lt;(), <i class="t">DBError</i>&gt; {
+        <i class="k">self</i>.<i class="f">check</i>()?;
+        <i class="k">let</i> id = <i class="f">parse_uuid</i>(&amp;question_uuid)?.<i class="f">to_string</i>();
+        <i class="k">self</i>.questions.<i class="f">lock</i>().<i class="f">unwrap</i>().<i class="f">retain</i>(|q| q.question_uuid != id);
+        <i class="k">self</i>.answers.<i class="f">lock</i>().<i class="f">unwrap</i>().<i class="f">retain</i>(|a| a.question_uuid != id);
+        <i class="t">Ok</i>(())
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">get_questions</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">Vec</i>&lt;<i class="t">QuestionDetail</i>&gt;, <i class="t">DBError</i>&gt; {
+        <i class="k">self</i>.<i class="f">check</i>()?;
+        <i class="t">Ok</i>(<i class="k">self</i>.questions.<i class="f">lock</i>().<i class="f">unwrap</i>().<i class="f">clone</i>())
+    }
+}
+
+<i class="a">#[async_trait]</i>
+<i class="k">impl</i> <i class="t">AnswersDao</i> <i class="k">for</i> <i class="t">FakeDao</i> {
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">create_answer</i>(&amp;<i class="k">self</i>, answer: <i class="t">Answer</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">AnswerDetail</i>, <i class="t">DBError</i>&gt; {
+        <i class="k">self</i>.<i class="f">check</i>()?;
+        <i class="k">let</i> <i class="k">mut</i> answers = <i class="k">self</i>.answers.<i class="f">lock</i>().<i class="f">unwrap</i>();
+        <i class="k">let</i> detail = <i class="t">AnswerDetail</i> {
+            answer_uuid: <i class="t">Uuid</i>::<i class="f">from_u128</i>(0xB000 + answers.<i class="f">len</i>() <i class="k">as</i> u128).<i class="f">to_string</i>(),
+            question_uuid: <i class="f">parse_uuid</i>(&amp;answer.question_uuid)?.<i class="f">to_string</i>(),
+            content: answer.content,
+            created_at: <i class="s">&quot;now&quot;</i>.<i class="f">to_owned</i>(),
+        };
+        answers.<i class="f">push</i>(detail.<i class="f">clone</i>());
+        <i class="t">Ok</i>(detail)
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">delete_answer</i>(&amp;<i class="k">self</i>, answer_uuid: <i class="t">String</i>) -&gt; <i class="t">Result</i>&lt;(), <i class="t">DBError</i>&gt; {
+        <i class="k">self</i>.<i class="f">check</i>()?;
+        <i class="k">let</i> id = <i class="f">parse_uuid</i>(&amp;answer_uuid)?.<i class="f">to_string</i>();
+        <i class="k">self</i>.answers.<i class="f">lock</i>().<i class="f">unwrap</i>().<i class="f">retain</i>(|a| a.answer_uuid != id);
+        <i class="t">Ok</i>(())
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">get_answers</i>(&amp;<i class="k">self</i>, question_uuid: <i class="t">String</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">Vec</i>&lt;<i class="t">AnswerDetail</i>&gt;, <i class="t">DBError</i>&gt; {
+        <i class="k">self</i>.<i class="f">check</i>()?;
+        <i class="k">let</i> id = <i class="f">parse_uuid</i>(&amp;question_uuid)?.<i class="f">to_string</i>();
+        <i class="k">let</i> answers = <i class="k">self</i>.answers.<i class="f">lock</i>().<i class="f">unwrap</i>();
+        <i class="t">Ok</i>(answers.<i class="f">iter</i>().<i class="f">filter</i>(|a| a.question_uuid == id).<i class="f">cloned</i>().<i class="f">collect</i>())
+    }
+}</code></pre></figure>
+<p>A <code>std::sync::Mutex</code> is fine in async code as long as you never hold its lock across an <code>.await</code>. Here every lock is released before the function returns.</p>
+<h2 id="6-the-http-layer">6. The HTTP layer</h2>
+<h3 id="red-send-requests-without-a-server">Red: send requests without a server</h3>
+<p>An Axum <code>Router</code> is a function from request to response. It implements Tower's <code>Service</code> trait, so a test can call it directly with <code>oneshot</code>: no port and no network.</p>
+<figure class="code"><figcaption><b>src/api.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> std::sync::<i class="t">Arc</i>;
+
+<i class="k">use</i> axum::<i class="t">Router</i>;
+
+<i class="k">use</i> <i class="k">crate</i>::persistence::{answers_dao::<i class="t">AnswersDao</i>, questions_dao::<i class="t">QuestionsDao</i>};
+
+<i class="a">#[derive(Clone)]</i>
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">AppState</i> {
+    <i class="k">pub</i> questions_dao: <i class="t">Arc</i>&lt;<i class="k">dyn</i> <i class="t">QuestionsDao</i>&gt;,
+    <i class="k">pub</i> answers_dao: <i class="t">Arc</i>&lt;<i class="k">dyn</i> <i class="t">AnswersDao</i>&gt;,
+}
+
+<i class="k">pub</i> <i class="k">fn</i> <i class="f">app</i>(state: <i class="t">AppState</i>) -&gt; <i class="t">Router</i> {
+    <i class="t">Router</i>::<i class="f">new</i>().<i class="f">with_state</i>(state)
+}
+
+<i class="a">#[cfg(test)]</i>
+<i class="k">mod</i> tests {
+    <i class="k">use</i> <i class="k">super</i>::*;
+    <i class="k">use</i> <i class="k">crate</i>::test_support::<i class="t">FakeDao</i>;
+    <i class="k">use</i> axum::{
+        body::<i class="t">Body</i>,
+        http::{header::<i class="t">CONTENT_TYPE</i>, <i class="t">Request</i>, <i class="t">StatusCode</i>},
+    };
+    <i class="k">use</i> http_body_util::<i class="t">BodyExt</i>;
+    <i class="k">use</i> serde_json::{json, <i class="t">Value</i>};
+    <i class="k">use</i> tower::<i class="t">ServiceExt</i>;
+
+    <i class="k">fn</i> <i class="f">app_with</i>(dao: <i class="t">FakeDao</i>) -&gt; <i class="t">Router</i> {
+        <i class="k">let</i> dao = <i class="t">Arc</i>::<i class="f">new</i>(dao);
+        <i class="f">app</i>(<i class="t">AppState</i> { questions_dao: dao.<i class="f">clone</i>(), answers_dao: dao })
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">send</i>(app: &amp;<i class="t">Router</i>, method: &amp;str, uri: &amp;str, body: <i class="t">Value</i>) -&gt; (<i class="t">StatusCode</i>, <i class="t">String</i>) {
+        <i class="k">let</i> request = <i class="t">Request</i>::<i class="f">builder</i>()
+            .<i class="f">method</i>(method)
+            .<i class="f">uri</i>(uri)
+            .<i class="f">header</i>(<i class="t">CONTENT_TYPE</i>, <i class="s">&quot;application/json&quot;</i>)
+            .<i class="f">body</i>(<i class="t">Body</i>::<i class="f">from</i>(body.<i class="f">to_string</i>()))
+            .<i class="f">unwrap</i>();
+        <i class="k">let</i> response = app.<i class="f">clone</i>().<i class="f">oneshot</i>(request).<i class="k">await</i>.<i class="f">unwrap</i>();
+        <i class="k">let</i> status = response.<i class="f">status</i>();
+        <i class="k">let</i> bytes = response.<i class="f">into_body</i>().<i class="f">collect</i>().<i class="k">await</i>.<i class="f">unwrap</i>().<i class="f">to_bytes</i>();
+        (status, <i class="t">String</i>::<i class="f">from_utf8</i>(bytes.<i class="f">to_vec</i>()).<i class="f">unwrap</i>())
+    }
+
+    <i class="k">fn</i> <i class="f">parse</i>(body: &amp;str) -&gt; <i class="t">Value</i> {
+        serde_json::<i class="f">from_str</i>(body).<i class="f">unwrap</i>()
+    }
+
+    <i class="a">#[tokio::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">questions_should_be_created_listed_and_deleted</i>() {
+        <i class="k">let</i> app = <i class="f">app_with</i>(<i class="t">FakeDao</i>::<i class="f">default</i>());
+
+        <i class="k">let</i> new = <i class="m">json!</i>({ <i class="s">&quot;title&quot;</i>: <i class="s">&quot;T&quot;</i>, <i class="s">&quot;description&quot;</i>: <i class="s">&quot;D&quot;</i> });
+        <i class="k">let</i> (status, body) = <i class="f">send</i>(&amp;app, <i class="s">&quot;POST&quot;</i>, <i class="s">&quot;/question&quot;</i>, new).<i class="k">await</i>;
+        <i class="m">assert_eq!</i>(status, <i class="t">StatusCode</i>::<i class="t">OK</i>);
+        <i class="k">let</i> created = <i class="f">parse</i>(&amp;body);
+        <i class="m">assert_eq!</i>(created[<i class="s">&quot;title&quot;</i>], <i class="s">&quot;T&quot;</i>);
+
+        <i class="k">let</i> (_, body) = <i class="f">send</i>(&amp;app, <i class="s">&quot;GET&quot;</i>, <i class="s">&quot;/questions&quot;</i>, <i class="t">Value</i>::<i class="t">Null</i>).<i class="k">await</i>;
+        <i class="m">assert_eq!</i>(<i class="f">parse</i>(&amp;body), <i class="m">json!</i>([created]));
+
+        <i class="k">let</i> id = <i class="m">json!</i>({ <i class="s">&quot;question_uuid&quot;</i>: created[<i class="s">&quot;question_uuid&quot;</i>] });
+        <i class="k">let</i> (status, body) = <i class="f">send</i>(&amp;app, <i class="s">&quot;DELETE&quot;</i>, <i class="s">&quot;/question&quot;</i>, id).<i class="k">await</i>;
+        <i class="m">assert_eq!</i>((status, body.<i class="f">as_str</i>()), (<i class="t">StatusCode</i>::<i class="t">OK</i>, <i class="s">&quot;&quot;</i>));
+
+        <i class="k">let</i> (_, body) = <i class="f">send</i>(&amp;app, <i class="s">&quot;GET&quot;</i>, <i class="s">&quot;/questions&quot;</i>, <i class="t">Value</i>::<i class="t">Null</i>).<i class="k">await</i>;
+        <i class="m">assert_eq!</i>(<i class="f">parse</i>(&amp;body), <i class="m">json!</i>([]));
+    }
+
+    <i class="a">#[tokio::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">answers_should_be_created_listed_and_deleted</i>() {
+        <i class="k">let</i> app = <i class="f">app_with</i>(<i class="t">FakeDao</i>::<i class="f">default</i>());
+        <i class="k">let</i> question = <i class="m">json!</i>({ <i class="s">&quot;question_uuid&quot;</i>: <i class="s">&quot;a22abcd2-22ab-2222-a22b-2abc2a2b22cc&quot;</i> });
+
+        <i class="k">let</i> new = <i class="m">json!</i>({ <i class="s">&quot;question_uuid&quot;</i>: question[<i class="s">&quot;question_uuid&quot;</i>], <i class="s">&quot;content&quot;</i>: <i class="s">&quot;C&quot;</i> });
+        <i class="k">let</i> (status, body) = <i class="f">send</i>(&amp;app, <i class="s">&quot;POST&quot;</i>, <i class="s">&quot;/answer&quot;</i>, new).<i class="k">await</i>;
+        <i class="m">assert_eq!</i>(status, <i class="t">StatusCode</i>::<i class="t">OK</i>);
+        <i class="k">let</i> created = <i class="f">parse</i>(&amp;body);
+
+        <i class="k">let</i> (_, body) = <i class="f">send</i>(&amp;app, <i class="s">&quot;GET&quot;</i>, <i class="s">&quot;/answers&quot;</i>, question.<i class="f">clone</i>()).<i class="k">await</i>;
+        <i class="m">assert_eq!</i>(<i class="f">parse</i>(&amp;body), <i class="m">json!</i>([created]));
+
+        <i class="k">let</i> id = <i class="m">json!</i>({ <i class="s">&quot;answer_uuid&quot;</i>: created[<i class="s">&quot;answer_uuid&quot;</i>] });
+        <i class="m">assert_eq!</i>(<i class="f">send</i>(&amp;app, <i class="s">&quot;DELETE&quot;</i>, <i class="s">&quot;/answer&quot;</i>, id).<i class="k">await</i>.<i class="n">0</i>, <i class="t">StatusCode</i>::<i class="t">OK</i>);
+
+        <i class="k">let</i> (_, body) = <i class="f">send</i>(&amp;app, <i class="s">&quot;GET&quot;</i>, <i class="s">&quot;/answers&quot;</i>, question).<i class="k">await</i>;
+        <i class="m">assert_eq!</i>(<i class="f">parse</i>(&amp;body), <i class="m">json!</i>([]));
+    }
+
+    <i class="a">#[tokio::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">malformed_ids_should_be_bad_requests</i>() {
+        <i class="k">let</i> app = <i class="f">app_with</i>(<i class="t">FakeDao</i>::<i class="f">default</i>());
+        <i class="k">let</i> body = <i class="m">json!</i>({ <i class="s">&quot;question_uuid&quot;</i>: <i class="s">&quot;x&quot;</i>, <i class="s">&quot;answer_uuid&quot;</i>: <i class="s">&quot;x&quot;</i>, <i class="s">&quot;content&quot;</i>: <i class="s">&quot;C&quot;</i> });
+
+        <i class="k">for</i> (method, uri) <i class="k">in</i> [
+            (<i class="s">&quot;DELETE&quot;</i>, <i class="s">&quot;/question&quot;</i>),
+            (<i class="s">&quot;POST&quot;</i>, <i class="s">&quot;/answer&quot;</i>),
+            (<i class="s">&quot;GET&quot;</i>, <i class="s">&quot;/answers&quot;</i>),
+            (<i class="s">&quot;DELETE&quot;</i>, <i class="s">&quot;/answer&quot;</i>),
+        ] {
+            <i class="k">let</i> (status, _) = <i class="f">send</i>(&amp;app, method, uri, body.<i class="f">clone</i>()).<i class="k">await</i>;
+            <i class="m">assert_eq!</i>(status, <i class="t">StatusCode</i>::<i class="t">BAD_REQUEST</i>, <i class="s">&quot;{method} {uri}&quot;</i>);
+        }
+    }
+
+    <i class="a">#[tokio::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">database_errors_should_not_leak_details</i>() {
+        <i class="k">let</i> app = <i class="f">app_with</i>(<i class="t">FakeDao</i>::<i class="f">broken</i>());
+        <i class="k">let</i> (status, body) = <i class="f">send</i>(&amp;app, <i class="s">&quot;GET&quot;</i>, <i class="s">&quot;/questions&quot;</i>, <i class="t">Value</i>::<i class="t">Null</i>).<i class="k">await</i>;
+        <i class="m">assert_eq!</i>(status, <i class="t">StatusCode</i>::<i class="t">INTERNAL_SERVER_ERROR</i>);
+        <i class="m">assert_eq!</i>(body, <i class="s">&quot;Something went wrong! Please try again.&quot;</i>);
+    }
+
+    <i class="a">#[tokio::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">missing_fields_should_be_unprocessable</i>() {
+        <i class="k">let</i> app = <i class="f">app_with</i>(<i class="t">FakeDao</i>::<i class="f">default</i>());
+        <i class="k">let</i> (status, _) = <i class="f">send</i>(&amp;app, <i class="s">&quot;POST&quot;</i>, <i class="s">&quot;/question&quot;</i>, <i class="m">json!</i>({ <i class="s">&quot;title&quot;</i>: <i class="s">&quot;T&quot;</i> })).<i class="k">await</i>;
+        <i class="m">assert_eq!</i>(status, <i class="t">StatusCode</i>::<i class="t">UNPROCESSABLE_ENTITY</i>);
+    }
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/main.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">mod</i> api;
+<i class="k">mod</i> models;
+<i class="k">mod</i> persistence;
+<i class="a">#[cfg(test)]</i>
+<i class="k">mod</i> test_support;
+
+<i class="k">fn</i> <i class="f">main</i>() {}</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test api::</code></figcaption><pre tabindex="0">test api::tests::database_errors_should_not_leak_details ... FAILED
+test api::tests::malformed_ids_should_be_bad_requests ... FAILED
+test api::tests::answers_should_be_created_listed_and_deleted ... FAILED
+test api::tests::missing_fields_should_be_unprocessable ... FAILED
+test api::tests::questions_should_be_created_listed_and_deleted ... FAILED
+  assertion `left == right` failed
+    left: 404
+    right: 500
+    left: 404
+    right: 400
+test result: FAILED. 0 passed; 5 failed; 0 ignored; 0 measured; 10 filtered out</pre></figure>
+<p>Every test fails with 404 because there are no routes yet.</p>
+<h3 id="green-errors-handlers-and-routes">Green: errors, handlers and routes</h3>
+<figure class="code"><figcaption><b>src/api.rs</b><span>replace <code>pub fn app(state: AppState) -&gt; Router</code></span></figcaption><pre tabindex="0"><code><i class="k">pub</i> <i class="k">fn</i> <i class="f">app</i>(state: <i class="t">AppState</i>) -&gt; <i class="t">Router</i> {
+    <i class="t">Router</i>::<i class="f">new</i>()
+        .<i class="f">route</i>(<i class="s">&quot;/question&quot;</i>, <i class="f">post</i>(create_question).<i class="f">delete</i>(delete_question))
+        .<i class="f">route</i>(<i class="s">&quot;/questions&quot;</i>, <i class="f">get</i>(read_questions))
+        .<i class="f">route</i>(<i class="s">&quot;/answer&quot;</i>, <i class="f">post</i>(create_answer).<i class="f">delete</i>(delete_answer))
+        .<i class="f">route</i>(<i class="s">&quot;/answers&quot;</i>, <i class="f">get</i>(read_answers))
+        .<i class="f">with_state</i>(state)
+}
+
+<i class="a">#[derive(Debug, PartialEq)]</i>
+<i class="k">pub</i> <i class="k">enum</i> <i class="t">HandlerError</i> {
+    <i class="t">BadRequest</i>(<i class="t">String</i>),
+    <i class="t">InternalError</i>,
+}
+
+<i class="k">impl</i> <i class="t">From</i>&lt;<i class="t">DBError</i>&gt; <i class="k">for</i> <i class="t">HandlerError</i> {
+    <i class="k">fn</i> <i class="f">from</i>(error: <i class="t">DBError</i>) -&gt; <i class="k">Self</i> {
+        <i class="k">match</i> error {
+            <i class="t">DBError</i>::<i class="t">InvalidUUID</i>(_) =&gt; <i class="k">Self</i>::<i class="t">BadRequest</i>(error.<i class="f">to_string</i>()),
+            <i class="t">DBError</i>::<i class="t">Other</i>(source) =&gt; {
+                log::<i class="m">error!</i>(<i class="s">&quot;{source:?}&quot;</i>); <i class="c">// details go to the log, not to the client</i>
+                <i class="k">Self</i>::<i class="t">InternalError</i>
+            }
+        }
+    }
+}
+
+<i class="k">impl</i> <i class="t">IntoResponse</i> <i class="k">for</i> <i class="t">HandlerError</i> {
+    <i class="k">fn</i> <i class="f">into_response</i>(<i class="k">self</i>) -&gt; <i class="t">Response</i> {
+        <i class="k">match</i> <i class="k">self</i> {
+            <i class="k">Self</i>::<i class="t">BadRequest</i>(message) =&gt; (<i class="t">StatusCode</i>::<i class="t">BAD_REQUEST</i>, message).<i class="f">into_response</i>(),
+            <i class="k">Self</i>::<i class="t">InternalError</i> =&gt; (
+                <i class="t">StatusCode</i>::<i class="t">INTERNAL_SERVER_ERROR</i>,
+                <i class="s">&quot;Something went wrong! Please try again.&quot;</i>,
+            )
+                .<i class="f">into_response</i>(),
+        }
+    }
+}
+
+<i class="k">async</i> <i class="k">fn</i> <i class="f">create_question</i>(
+    <i class="t">State</i>(state): <i class="t">State</i>&lt;<i class="t">AppState</i>&gt;,
+    <i class="t">Json</i>(question): <i class="t">Json</i>&lt;<i class="t">Question</i>&gt;,
+) -&gt; <i class="t">Result</i>&lt;<i class="t">Json</i>&lt;<i class="t">QuestionDetail</i>&gt;, <i class="t">HandlerError</i>&gt; {
+    <i class="t">Ok</i>(<i class="t">Json</i>(state.questions_dao.<i class="f">create_question</i>(question).<i class="k">await</i>?))
+}
+
+<i class="k">async</i> <i class="k">fn</i> <i class="f">read_questions</i>(
+    <i class="t">State</i>(state): <i class="t">State</i>&lt;<i class="t">AppState</i>&gt;,
+) -&gt; <i class="t">Result</i>&lt;<i class="t">Json</i>&lt;<i class="t">Vec</i>&lt;<i class="t">QuestionDetail</i>&gt;&gt;, <i class="t">HandlerError</i>&gt; {
+    <i class="t">Ok</i>(<i class="t">Json</i>(state.questions_dao.<i class="f">get_questions</i>().<i class="k">await</i>?))
+}
+
+<i class="k">async</i> <i class="k">fn</i> <i class="f">delete_question</i>(
+    <i class="t">State</i>(state): <i class="t">State</i>&lt;<i class="t">AppState</i>&gt;,
+    <i class="t">Json</i>(id): <i class="t">Json</i>&lt;<i class="t">QuestionId</i>&gt;,
+) -&gt; <i class="t">Result</i>&lt;(), <i class="t">HandlerError</i>&gt; {
+    state.questions_dao.<i class="f">delete_question</i>(id.question_uuid).<i class="k">await</i>?;
+    <i class="t">Ok</i>(())
+}
+
+<i class="k">async</i> <i class="k">fn</i> <i class="f">create_answer</i>(
+    <i class="t">State</i>(state): <i class="t">State</i>&lt;<i class="t">AppState</i>&gt;,
+    <i class="t">Json</i>(answer): <i class="t">Json</i>&lt;<i class="t">Answer</i>&gt;,
+) -&gt; <i class="t">Result</i>&lt;<i class="t">Json</i>&lt;<i class="t">AnswerDetail</i>&gt;, <i class="t">HandlerError</i>&gt; {
+    <i class="t">Ok</i>(<i class="t">Json</i>(state.answers_dao.<i class="f">create_answer</i>(answer).<i class="k">await</i>?))
+}
+
+<i class="k">async</i> <i class="k">fn</i> <i class="f">read_answers</i>(
+    <i class="t">State</i>(state): <i class="t">State</i>&lt;<i class="t">AppState</i>&gt;,
+    <i class="t">Json</i>(id): <i class="t">Json</i>&lt;<i class="t">QuestionId</i>&gt;,
+) -&gt; <i class="t">Result</i>&lt;<i class="t">Json</i>&lt;<i class="t">Vec</i>&lt;<i class="t">AnswerDetail</i>&gt;&gt;, <i class="t">HandlerError</i>&gt; {
+    <i class="t">Ok</i>(<i class="t">Json</i>(state.answers_dao.<i class="f">get_answers</i>(id.question_uuid).<i class="k">await</i>?))
+}
+
+<i class="k">async</i> <i class="k">fn</i> <i class="f">delete_answer</i>(
+    <i class="t">State</i>(state): <i class="t">State</i>&lt;<i class="t">AppState</i>&gt;,
+    <i class="t">Json</i>(id): <i class="t">Json</i>&lt;<i class="t">AnswerId</i>&gt;,
+) -&gt; <i class="t">Result</i>&lt;(), <i class="t">HandlerError</i>&gt; {
+    state.answers_dao.<i class="f">delete_answer</i>(id.answer_uuid).<i class="k">await</i>?;
+    <i class="t">Ok</i>(())
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/api.rs</b><span>replace the line <code>use axum::Router;</code></span></figcaption><pre tabindex="0"><code><i class="k">use</i> axum::{
+    extract::<i class="t">State</i>,
+    http::<i class="t">StatusCode</i>,
+    response::{<i class="t">IntoResponse</i>, <i class="t">Response</i>},
+    routing::{get, post},
+    <i class="t">Json</i>, <i class="t">Router</i>,
+};</code></pre></figure>
+<figure class="code"><figcaption><b>src/api.rs</b><span>replace the line <code>use crate::persistence::{answers_dao::AnswersDao, questions_dao::QuestionsDao};</code></span></figcaption><pre tabindex="0"><code><i class="k">use</i> <i class="k">crate</i>::{
+    models::*,
+    persistence::{answers_dao::<i class="t">AnswersDao</i>, questions_dao::<i class="t">QuestionsDao</i>},
+};</code></pre></figure>
+<figure class="code"><figcaption><b>src/api.rs</b><span>replace the line <code>        http::{header::CONTENT_TYPE, Request, StatusCode},</code></span></figcaption><pre tabindex="0"><code>        http::{header::<i class="t">CONTENT_TYPE</i>, <i class="t">Request</i>},</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test</code></figcaption><pre tabindex="0">test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<aside class="theory"><p class="lab">Theory</p><p class="ttl">Extractors: how Axum fills in your parameters</p><p>A handler is an ordinary async function. Each parameter type says how to get its value from the request:</p>
+<ul><li><code>State&lt;AppState&gt;</code> clones the shared state. Cloning is cheap, because it only copies two <code>Arc</code> pointers.</li><li><code>Json&lt;Question&gt;</code> checks the content type, reads the body and parses it. If any step fails, your handler never runs and the client gets a 4xx response.</li></ul>
+<p><code>State(state): State&lt;AppState&gt;</code> is pattern matching in the parameter list: it unwraps the value on arrival. The body can only be read once, so an extractor that consumes it, such as <code>Json</code>, must be the <strong>last</strong> parameter.</p></aside>
+<aside class="theory"><p class="lab">Theory</p><p class="ttl">Follow one <code>?</code></p><p>In <code>create_question(question).await?</code>, the DAO returns <code>Result&lt;_, DBError&gt;</code> but the handler returns <code>Result&lt;_, HandlerError&gt;</code>. The <code>?</code> calls <code>HandlerError::from(db_error)</code>, and Axum then calls <code>into_response()</code> on it. Two small <code>impl</code> blocks replace error handling in all six handlers.</p></aside>
+<aside class="differs"><p class="lab">Differs from the original solution</p><p class="ttl">Fewer layers, and 400 for every bad id</p><p>The original has "inner" handlers, free of any framework, plus thin outer ones. With <code>From&lt;DBError&gt;</code> doing the error work, the inner functions would shrink to one line each, so they are merged here. Also, the original answers 500 when a <em>delete</em> or <em>read</em> gets a malformed id, though the client is at fault. The test <code>malformed_ids_should_be_bad_requests</code> expects 400 everywhere.</p></aside>
+<h2 id="7-run-it-for-real">7. Run it for real</h2>
+<figure class="code"><figcaption><b>src/main.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> std::sync::<i class="t">Arc</i>;
+
+<i class="k">use</i> sqlx::postgres::<i class="t">PgPoolOptions</i>;
+
+<i class="k">mod</i> api;
+<i class="k">mod</i> models;
+<i class="k">mod</i> persistence;
+<i class="a">#[cfg(test)]</i>
+<i class="k">mod</i> test_support;
+
+<i class="k">use</i> api::{app, <i class="t">AppState</i>};
+<i class="k">use</i> persistence::{answers_dao::<i class="t">AnswersDaoImpl</i>, questions_dao::<i class="t">QuestionsDaoImpl</i>};
+
+<i class="a">#[tokio::main]</i>
+<i class="k">async</i> <i class="k">fn</i> <i class="f">main</i>() {
+    dotenvy::<i class="f">dotenv</i>().<i class="f">ok</i>(); <i class="c">// before the logger, which reads RUST_LOG</i>
+    pretty_env_logger::<i class="f">init</i>();
+
+    <i class="k">let</i> url = std::env::<i class="f">var</i>(<i class="s">&quot;DATABASE_URL&quot;</i>).<i class="f">expect</i>(<i class="s">&quot;DATABASE_URL must be set.&quot;</i>);
+    <i class="k">let</i> pool = <i class="t">PgPoolOptions</i>::<i class="f">new</i>()
+        .<i class="f">max_connections</i>(<i class="n">5</i>)
+        .<i class="f">connect</i>(&amp;url)
+        .<i class="k">await</i>
+        .<i class="f">expect</i>(<i class="s">&quot;Failed to create Postgres connection pool!&quot;</i>);
+
+    <i class="k">let</i> state = <i class="t">AppState</i> {
+        questions_dao: <i class="t">Arc</i>::<i class="f">new</i>(<i class="t">QuestionsDaoImpl</i>::<i class="f">new</i>(pool.<i class="f">clone</i>())),
+        answers_dao: <i class="t">Arc</i>::<i class="f">new</i>(<i class="t">AnswersDaoImpl</i>::<i class="f">new</i>(pool)),
+    };
+
+    <i class="k">let</i> listener = tokio::net::<i class="t">TcpListener</i>::<i class="f">bind</i>(<i class="s">&quot;127.0.0.1:8000&quot;</i>)
+        .<i class="k">await</i>
+        .<i class="f">expect</i>(<i class="s">&quot;Failed to bind port 8000!&quot;</i>);
+    log::<i class="m">info!</i>(<i class="s">&quot;listening on http://127.0.0.1:8000&quot;</i>);
+    axum::<i class="f">serve</i>(listener, <i class="f">app</i>(state)).<i class="k">await</i>.<i class="f">unwrap</i>();
+}</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test</code></figcaption><pre tabindex="0">test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<ul><li>Opening a database connection is slow, so a <strong>pool</strong> keeps up to five open and lends them out. <code>pool.clone()</code> copies a handle to the same pool.</li><li><code>main</code> is the only place that names concrete types. Everything else depends on traits. This spot is often called the <strong>composition root</strong>.</li></ul>
+<figure class="code"><figcaption><span>Terminal</span></figcaption><pre tabindex="0"><code>cargo run
+
+<i class="c"># in a second terminal</i>
+curl -X POST localhost:<i class="n">8000</i>/question \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d &#x27;{<i class="s">&quot;title&quot;</i>:<i class="s">&quot;Why Rust?&quot;</i>,<i class="s">&quot;description&quot;</i>:<i class="s">&quot;Asking for a friend&quot;</i>}&#x27;
+
+curl localhost:<i class="n">8000</i>/questions</code></pre></figure>
+<aside class="warn"><p class="lab">Watch out</p><p class="ttl">Axum insists on the content type</p><p>The bootcamp's <code>curl</code> examples were written for Rocket and leave out the <code>Content-Type</code> header. With <code>-d</code>, curl then sends <code>application/x-www-form-urlencoded</code>, and Axum answers <strong>415 Unsupported Media Type</strong>.</p></aside>
+<aside class="differs"><p class="lab">Differs from the original solution</p><p class="ttl">If your own Axum project doesn't compile</p><p><code>RustStackOverFlowCloneAxum/src/main.rs</code> contains a leftover line, <code>const MY = 99;</code>. A constant always needs a type, so the build stops with <code>missing type for const item</code>. Delete the line. Also, its <code>.cargo/cargo.toml</code> should be named <code>config.toml</code>, otherwise Cargo ignores it and <code>RUST_LOG</code> is never set.</p></aside>
+<h2 id="8-axum-next-to-rocket">8. Axum next to Rocket</h2>
+<p>The bootcamp's own solution uses Rocket. Because all the SQL sits behind traits, only the HTTP layer differs.</p>
+<div class="tw"><table><thead><tr><th>Topic</th><th>Rocket</th><th>Axum</th></tr></thead><tbody><tr><td>Routes</td><td>Attribute on each function: <code>#[post(&quot;/question&quot;, data = &quot;&lt;q&gt;&quot;)]</code></td><td>Plain functions, wired in <code>Router::new().route(...)</code></td></tr><tr><td>Shared state</td><td><code>.manage(value)</code> and <code>&amp;State&lt;T&gt;</code>, looked up by type</td><td><code>.with_state(state)</code> and <code>State&lt;T&gt;</code>, checked by the compiler</td></tr><tr><td>Error to response</td><td><code>#[derive(Responder)]</code></td><td><code>impl IntoResponse</code></td></tr><tr><td>Middleware</td><td>Fairings, specific to Rocket</td><td>Tower layers, shared with other libraries such as tonic</td></tr><tr><td>Start-up</td><td><code>#[launch]</code> macro</td><td>An ordinary <code>#[tokio::main]</code> function</td></tr></tbody></table></div>
+<h2 id="9-add-a-redis-cache">9. Add a Redis cache</h2>
+<p><code>GET /questions</code> runs the same query for every visitor, though questions rarely change. <strong>Redis</strong>, an in-memory key-value server, can hold the finished list.</p>
+<p>The pattern is <strong>cache-aside</strong>. On a read, look in Redis and fall back to Postgres, storing a copy. On a write, update Postgres and then delete the copies that are now wrong. That last part is the hard one, so make a list first:</p>
+<div class="tw"><table><thead><tr><th>Write</th><th>Cached entries that become wrong</th></tr></thead><tbody><tr><td>Create a question</td><td><code>questions</code></td></tr><tr><td>Delete a question</td><td><code>questions</code>, <strong>and</strong> <code>answers:{question}</code> because of the SQL cascade</td></tr><tr><td>Create an answer</td><td><code>answers:{question}</code></td></tr><tr><td>Delete an answer</td><td><code>answers:{question}</code>, but the request only contains the <em>answer's</em> id</td></tr></tbody></table></div>
+<h3 id="first-close-the-gap-in-the-last-row">First, close the gap in the last row</h3>
+<p>The DAO has to report which question the deleted answer belonged to. Postgres can return that from the same statement. Change the test first:</p>
+<figure class="code"><figcaption><b>src/persistence/answers_dao.rs</b><span>replace the line <code>        dao.delete_answer(created.answer_uuid).await.unwrap();</code></span></figcaption><pre tabindex="0"><code>        <i class="k">let</i> owner = dao.<i class="f">delete_answer</i>(created.answer_uuid.<i class="f">clone</i>()).<i class="k">await</i>.<i class="f">unwrap</i>();
+        <i class="m">assert_eq!</i>(owner, <i class="t">Some</i>(question.<i class="f">clone</i>()));
+        <i class="m">assert_eq!</i>(dao.<i class="f">delete_answer</i>(created.answer_uuid).<i class="k">await</i>.<i class="f">unwrap</i>(), <i class="t">None</i>);</code></pre></figure>
+<figure class="code"><figcaption><b>src/persistence/answers_dao.rs</b><span>replace the line <code>            dao.delete_answer(bad.to_owned()).await,</code></span></figcaption><pre tabindex="0"><code>            dao.<i class="f">delete_answer</i>(bad.<i class="f">to_owned</i>()).<i class="k">await</i>.<i class="f">map</i>(|_| ()),</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test answers_dao</code></figcaption><pre tabindex="0">error[E0308]: mismatched types
+error: could not compile `stackoverflow-axum` (bin &quot;stackoverflow-axum&quot; test) due to 2 previous errors</pre></figure>
+<figure class="code"><figcaption><b>src/persistence/answers_dao.rs</b><span>replace the line <code>    async fn delete_answer(&amp;self, answer_uuid: String) -&gt; Result&lt;(), DBError&gt;;</code></span></figcaption><pre tabindex="0"><code>    <i class="c">/// Returns the id of the question the answer belonged to, if the answer existed.</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">delete_answer</i>(&amp;<i class="k">self</i>, answer_uuid: <i class="t">String</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">Option</i>&lt;<i class="t">String</i>&gt;, <i class="t">DBError</i>&gt;;</code></pre></figure>
+<figure class="code"><figcaption><b>src/persistence/answers_dao.rs</b><span>replace <code>    async fn delete_answer(&amp;self, answer_uuid: String) -&gt; Result&lt;(), DBError&gt;</code></span></figcaption><pre tabindex="0"><code>    <i class="k">async</i> <i class="k">fn</i> <i class="f">delete_answer</i>(&amp;<i class="k">self</i>, answer_uuid: <i class="t">String</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">Option</i>&lt;<i class="t">String</i>&gt;, <i class="t">DBError</i>&gt; {
+        <i class="k">let</i> uuid = <i class="f">parse_uuid</i>(&amp;answer_uuid)?;
+        <i class="k">let</i> deleted = sqlx::<i class="m">query!</i>(
+            <i class="s">&quot;DELETE FROM answers WHERE answer_uuid = $1 RETURNING question_uuid&quot;</i>,
+            uuid
+        )
+        .<i class="f">fetch_optional</i>(&amp;<i class="k">self</i>.db)
+        .<i class="k">await</i>?;
+        <i class="t">Ok</i>(deleted.<i class="f">map</i>(|record| record.question_uuid.<i class="f">to_string</i>()))
+    }</code></pre></figure>
+<figure class="code"><figcaption><b>src/test_support.rs</b><span>replace <code>async fn delete_answer</code></span></figcaption><pre tabindex="0"><code>    <i class="k">async</i> <i class="k">fn</i> <i class="f">delete_answer</i>(&amp;<i class="k">self</i>, answer_uuid: <i class="t">String</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">Option</i>&lt;<i class="t">String</i>&gt;, <i class="t">DBError</i>&gt; {
+        <i class="k">self</i>.<i class="f">check</i>()?;
+        <i class="k">let</i> id = <i class="f">parse_uuid</i>(&amp;answer_uuid)?.<i class="f">to_string</i>();
+        <i class="k">let</i> <i class="k">mut</i> answers = <i class="k">self</i>.answers.<i class="f">lock</i>().<i class="f">unwrap</i>();
+        <i class="k">let</i> position = answers.<i class="f">iter</i>().<i class="f">position</i>(|a| a.answer_uuid == id);
+        <i class="t">Ok</i>(position.<i class="f">map</i>(|index| answers.<i class="f">remove</i>(index).question_uuid))
+    }</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test</code></figcaption><pre tabindex="0">test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<p>The HTTP tests didn't change and still pass, so clients won't notice.</p>
+<h3 id="red-one-test-per-rule">Red: one test per rule</h3>
+<p>The decorator implements both DAO traits, because deleting a question touches answers too. As in the CLI tutorial, a small <code>Cache</code> trait keeps Redis out of the unit tests.</p>
+<figure class="code"><figcaption><b>Cargo.toml</b><span>replace the line <code>pretty_env_logger =</code></span></figcaption><pre tabindex="0"><code>pretty_env_logger = <i class="s">&quot;0.5&quot;</i>
+redis = { version = <i class="s">&quot;1&quot;</i>, features = [<i class="s">&quot;tokio-comp&quot;</i>, <i class="s">&quot;connection-manager&quot;</i>] }
+serde_json = <i class="s">&quot;1&quot;</i></code></pre></figure>
+<figure class="code"><figcaption><b>Cargo.toml</b><span>replace the line <code>[dev-dependencies]
+serde_json =</code></span></figcaption><pre tabindex="0"><code>[dev-dependencies]</code></pre></figure>
+<figure class="code"><figcaption><b>src/cache.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> std::{future::<i class="t">Future</i>, sync::<i class="t">Arc</i>, time::<i class="t">Duration</i>};
+
+<i class="k">use</i> async_trait::async_trait;
+<i class="k">use</i> redis::{
+    aio::{<i class="t">ConnectionManager</i>, <i class="t">ConnectionManagerConfig</i>},
+    <i class="t">AsyncCommands</i>, <i class="t">RedisError</i>,
+};
+<i class="k">use</i> serde::{de::<i class="t">DeserializeOwned</i>, <i class="t">Serialize</i>};
+
+<i class="k">use</i> <i class="k">crate</i>::{
+    models::*,
+    persistence::{answers_dao::<i class="t">AnswersDao</i>, parse_uuid, questions_dao::<i class="t">QuestionsDao</i>},
+};
+
+<i class="k">const</i> <i class="t">TTL_SECONDS</i>: u64 = <i class="n">60</i>;
+<i class="k">const</i> <i class="t">QUESTIONS_KEY</i>: &amp;str = <i class="s">&quot;questions&quot;</i>;
+
+<i class="a">#[async_trait]</i>
+<i class="k">pub</i> <i class="k">trait</i> <i class="t">Cache</i>: <i class="t">Send</i> + <i class="t">Sync</i> {
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">get</i>(&amp;<i class="k">self</i>, key: &amp;str) -&gt; <i class="t">Result</i>&lt;<i class="t">Option</i>&lt;<i class="t">String</i>&gt;, <i class="t">RedisError</i>&gt;;
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">set</i>(&amp;<i class="k">self</i>, key: &amp;str, value: &amp;str, ttl_seconds: u64) -&gt; <i class="t">Result</i>&lt;(), <i class="t">RedisError</i>&gt;;
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">delete</i>(&amp;<i class="k">self</i>, key: &amp;str) -&gt; <i class="t">Result</i>&lt;(), <i class="t">RedisError</i>&gt;;
+}
+
+<i class="c">/// Wraps the real DAOs and keeps copies of their answers in a cache.</i>
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">CachedDao</i> {
+    questions: <i class="t">Arc</i>&lt;<i class="k">dyn</i> <i class="t">QuestionsDao</i>&gt;,
+    answers: <i class="t">Arc</i>&lt;<i class="k">dyn</i> <i class="t">AnswersDao</i>&gt;,
+    cache: <i class="t">Arc</i>&lt;<i class="k">dyn</i> <i class="t">Cache</i>&gt;,
+}
+
+<i class="k">impl</i> <i class="t">CachedDao</i> {
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">new</i>(
+        questions: <i class="t">Arc</i>&lt;<i class="k">dyn</i> <i class="t">QuestionsDao</i>&gt;,
+        answers: <i class="t">Arc</i>&lt;<i class="k">dyn</i> <i class="t">AnswersDao</i>&gt;,
+        cache: <i class="t">Arc</i>&lt;<i class="k">dyn</i> <i class="t">Cache</i>&gt;,
+    ) -&gt; <i class="k">Self</i> {
+        <i class="k">Self</i> { questions, answers, cache }
+    }
+}
+
+<i class="a">#[async_trait]</i>
+<i class="k">impl</i> <i class="t">QuestionsDao</i> <i class="k">for</i> <i class="t">CachedDao</i> {
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">create_question</i>(&amp;<i class="k">self</i>, question: <i class="t">Question</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">QuestionDetail</i>, <i class="t">DBError</i>&gt; {
+        <i class="k">self</i>.questions.<i class="f">create_question</i>(question).<i class="k">await</i>
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">delete_question</i>(&amp;<i class="k">self</i>, question_uuid: <i class="t">String</i>) -&gt; <i class="t">Result</i>&lt;(), <i class="t">DBError</i>&gt; {
+        <i class="k">self</i>.questions.<i class="f">delete_question</i>(question_uuid).<i class="k">await</i>
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">get_questions</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">Vec</i>&lt;<i class="t">QuestionDetail</i>&gt;, <i class="t">DBError</i>&gt; {
+        <i class="k">self</i>.questions.<i class="f">get_questions</i>().<i class="k">await</i>
+    }
+}
+
+<i class="a">#[async_trait]</i>
+<i class="k">impl</i> <i class="t">AnswersDao</i> <i class="k">for</i> <i class="t">CachedDao</i> {
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">create_answer</i>(&amp;<i class="k">self</i>, answer: <i class="t">Answer</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">AnswerDetail</i>, <i class="t">DBError</i>&gt; {
+        <i class="k">self</i>.answers.<i class="f">create_answer</i>(answer).<i class="k">await</i>
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">delete_answer</i>(&amp;<i class="k">self</i>, answer_uuid: <i class="t">String</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">Option</i>&lt;<i class="t">String</i>&gt;, <i class="t">DBError</i>&gt; {
+        <i class="k">self</i>.answers.<i class="f">delete_answer</i>(answer_uuid).<i class="k">await</i>
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">get_answers</i>(&amp;<i class="k">self</i>, question_uuid: <i class="t">String</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">Vec</i>&lt;<i class="t">AnswerDetail</i>&gt;, <i class="t">DBError</i>&gt; {
+        <i class="k">self</i>.answers.<i class="f">get_answers</i>(question_uuid).<i class="k">await</i>
+    }
+}
+
+<i class="a">#[cfg(test)]</i>
+<i class="k">mod</i> tests {
+    <i class="k">use</i> <i class="k">super</i>::*;
+    <i class="k">use</i> <i class="k">crate</i>::test_support::<i class="t">FakeDao</i>;
+    <i class="k">use</i> std::{collections::<i class="t">HashMap</i>, sync::<i class="t">Mutex</i>};
+
+    <i class="a">#[derive(Default)]</i>
+    <i class="k">struct</i> <i class="t">FakeCache</i> {
+        entries: <i class="t">Mutex</i>&lt;<i class="t">HashMap</i>&lt;<i class="t">String</i>, <i class="t">String</i>&gt;&gt;,
+        is_down: bool,
+    }
+
+    <i class="k">impl</i> <i class="t">FakeCache</i> {
+        <i class="k">fn</i> <i class="f">check</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Result</i>&lt;(), <i class="t">RedisError</i>&gt; {
+            <i class="k">if</i> <i class="k">self</i>.is_down { <i class="t">Err</i>(std::io::<i class="t">Error</i>::<i class="f">other</i>(<i class="s">&quot;cache is down&quot;</i>).<i class="f">into</i>()) } <i class="k">else</i> { <i class="t">Ok</i>(()) }
+        }
+    }
+
+    <i class="a">#[async_trait]</i>
+    <i class="k">impl</i> <i class="t">Cache</i> <i class="k">for</i> <i class="t">FakeCache</i> {
+        <i class="k">async</i> <i class="k">fn</i> <i class="f">get</i>(&amp;<i class="k">self</i>, key: &amp;str) -&gt; <i class="t">Result</i>&lt;<i class="t">Option</i>&lt;<i class="t">String</i>&gt;, <i class="t">RedisError</i>&gt; {
+            <i class="k">self</i>.<i class="f">check</i>()?;
+            <i class="t">Ok</i>(<i class="k">self</i>.entries.<i class="f">lock</i>().<i class="f">unwrap</i>().<i class="f">get</i>(key).<i class="f">cloned</i>())
+        }
+        <i class="k">async</i> <i class="k">fn</i> <i class="f">set</i>(&amp;<i class="k">self</i>, key: &amp;str, value: &amp;str, _ttl_seconds: u64) -&gt; <i class="t">Result</i>&lt;(), <i class="t">RedisError</i>&gt; {
+            <i class="k">self</i>.<i class="f">check</i>()?;
+            <i class="k">self</i>.entries.<i class="f">lock</i>().<i class="f">unwrap</i>().<i class="f">insert</i>(key.<i class="f">to_owned</i>(), value.<i class="f">to_owned</i>());
+            <i class="t">Ok</i>(())
+        }
+        <i class="k">async</i> <i class="k">fn</i> <i class="f">delete</i>(&amp;<i class="k">self</i>, key: &amp;str) -&gt; <i class="t">Result</i>&lt;(), <i class="t">RedisError</i>&gt; {
+            <i class="k">self</i>.<i class="f">check</i>()?;
+            <i class="k">self</i>.entries.<i class="f">lock</i>().<i class="f">unwrap</i>().<i class="f">remove</i>(key);
+            <i class="t">Ok</i>(())
+        }
+    }
+
+    <i class="c">/// Returns the cached DAO and the source behind it, to change data &quot;behind its back&quot;.</i>
+    <i class="k">fn</i> <i class="f">cached</i>(cache: <i class="t">FakeCache</i>) -&gt; (<i class="t">CachedDao</i>, <i class="t">Arc</i>&lt;<i class="t">FakeDao</i>&gt;) {
+        <i class="k">let</i> source = <i class="t">Arc</i>::<i class="f">new</i>(<i class="t">FakeDao</i>::<i class="f">default</i>());
+        (<i class="t">CachedDao</i>::<i class="f">new</i>(source.<i class="f">clone</i>(), source.<i class="f">clone</i>(), <i class="t">Arc</i>::<i class="f">new</i>(cache)), source)
+    }
+
+    <i class="k">fn</i> <i class="f">question</i>() -&gt; <i class="t">Question</i> {
+        <i class="t">Question</i> { title: <i class="s">&quot;T&quot;</i>.<i class="f">to_owned</i>(), description: <i class="s">&quot;D&quot;</i>.<i class="f">to_owned</i>() }
+    }
+
+    <i class="k">fn</i> <i class="f">answer_to</i>(question: &amp;<i class="t">QuestionDetail</i>) -&gt; <i class="t">Answer</i> {
+        <i class="t">Answer</i> { question_uuid: question.question_uuid.<i class="f">clone</i>(), content: <i class="s">&quot;C&quot;</i>.<i class="f">to_owned</i>() }
+    }
+
+    <i class="a">#[tokio::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">repeated_reads_should_come_from_the_cache</i>() {
+        <i class="k">let</i> (dao, source) = <i class="f">cached</i>(<i class="t">FakeCache</i>::<i class="f">default</i>());
+        <i class="k">let</i> q = dao.<i class="f">create_question</i>(<i class="f">question</i>()).<i class="k">await</i>.<i class="f">unwrap</i>();
+        <i class="m">assert_eq!</i>(dao.<i class="f">get_questions</i>().<i class="k">await</i>.<i class="f">unwrap</i>().<i class="f">len</i>(), <i class="n">1</i>);
+        <i class="m">assert_eq!</i>(dao.<i class="f">get_answers</i>(q.question_uuid.<i class="f">clone</i>()).<i class="k">await</i>.<i class="f">unwrap</i>().<i class="f">len</i>(), <i class="n">0</i>);
+
+        source.<i class="f">create_question</i>(<i class="f">question</i>()).<i class="k">await</i>.<i class="f">unwrap</i>();
+        source.<i class="f">create_answer</i>(<i class="f">answer_to</i>(&amp;q)).<i class="k">await</i>.<i class="f">unwrap</i>();
+
+        <i class="m">assert_eq!</i>(dao.<i class="f">get_questions</i>().<i class="k">await</i>.<i class="f">unwrap</i>().<i class="f">len</i>(), <i class="n">1</i>, <i class="s">&quot;should be the cached copy&quot;</i>);
+        <i class="m">assert_eq!</i>(dao.<i class="f">get_answers</i>(q.question_uuid).<i class="k">await</i>.<i class="f">unwrap</i>().<i class="f">len</i>(), <i class="n">0</i>);
+    }
+
+    <i class="a">#[tokio::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">writes_should_be_visible_at_once</i>() {
+        <i class="k">let</i> (dao, _) = <i class="f">cached</i>(<i class="t">FakeCache</i>::<i class="f">default</i>());
+        <i class="m">assert!</i>(dao.<i class="f">get_questions</i>().<i class="k">await</i>.<i class="f">unwrap</i>().<i class="f">is_empty</i>());
+        <i class="k">let</i> q = dao.<i class="f">create_question</i>(<i class="f">question</i>()).<i class="k">await</i>.<i class="f">unwrap</i>();
+        <i class="m">assert_eq!</i>(dao.<i class="f">get_questions</i>().<i class="k">await</i>.<i class="f">unwrap</i>().<i class="f">len</i>(), <i class="n">1</i>);
+
+        <i class="k">let</i> id = q.question_uuid.<i class="f">clone</i>();
+        <i class="m">assert!</i>(dao.<i class="f">get_answers</i>(id.<i class="f">clone</i>()).<i class="k">await</i>.<i class="f">unwrap</i>().<i class="f">is_empty</i>());
+        <i class="k">let</i> a = dao.<i class="f">create_answer</i>(<i class="f">answer_to</i>(&amp;q)).<i class="k">await</i>.<i class="f">unwrap</i>();
+        <i class="m">assert_eq!</i>(dao.<i class="f">get_answers</i>(id.<i class="f">clone</i>()).<i class="k">await</i>.<i class="f">unwrap</i>().<i class="f">len</i>(), <i class="n">1</i>);
+        dao.<i class="f">delete_answer</i>(a.answer_uuid).<i class="k">await</i>.<i class="f">unwrap</i>();
+        <i class="m">assert!</i>(dao.<i class="f">get_answers</i>(id).<i class="k">await</i>.<i class="f">unwrap</i>().<i class="f">is_empty</i>());
+    }
+
+    <i class="a">#[tokio::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">deleting_a_question_should_forget_its_answers</i>() {
+        <i class="k">let</i> (dao, _) = <i class="f">cached</i>(<i class="t">FakeCache</i>::<i class="f">default</i>());
+        <i class="k">let</i> q = dao.<i class="f">create_question</i>(<i class="f">question</i>()).<i class="k">await</i>.<i class="f">unwrap</i>();
+        dao.<i class="f">create_answer</i>(<i class="f">answer_to</i>(&amp;q)).<i class="k">await</i>.<i class="f">unwrap</i>();
+        dao.<i class="f">get_answers</i>(q.question_uuid.<i class="f">clone</i>()).<i class="k">await</i>.<i class="f">unwrap</i>();
+        dao.<i class="f">get_questions</i>().<i class="k">await</i>.<i class="f">unwrap</i>();
+
+        dao.<i class="f">delete_question</i>(q.question_uuid.<i class="f">clone</i>()).<i class="k">await</i>.<i class="f">unwrap</i>();
+
+        <i class="m">assert!</i>(dao.<i class="f">get_questions</i>().<i class="k">await</i>.<i class="f">unwrap</i>().<i class="f">is_empty</i>());
+        <i class="m">assert!</i>(dao.<i class="f">get_answers</i>(q.question_uuid).<i class="k">await</i>.<i class="f">unwrap</i>().<i class="f">is_empty</i>());
+    }
+
+    <i class="a">#[tokio::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">uuid_spelling_should_not_matter</i>() {
+        <i class="k">let</i> (dao, _) = <i class="f">cached</i>(<i class="t">FakeCache</i>::<i class="f">default</i>());
+        <i class="k">let</i> q = dao.<i class="f">create_question</i>(<i class="f">question</i>()).<i class="k">await</i>.<i class="f">unwrap</i>();
+        <i class="k">let</i> shouting = q.question_uuid.<i class="f">to_uppercase</i>();
+        <i class="m">assert_ne!</i>(shouting, q.question_uuid);
+
+        <i class="m">assert!</i>(dao.<i class="f">get_answers</i>(shouting.<i class="f">clone</i>()).<i class="k">await</i>.<i class="f">unwrap</i>().<i class="f">is_empty</i>());
+        dao.<i class="f">create_answer</i>(<i class="f">answer_to</i>(&amp;q)).<i class="k">await</i>.<i class="f">unwrap</i>();
+
+        <i class="m">assert_eq!</i>(dao.<i class="f">get_answers</i>(shouting).<i class="k">await</i>.<i class="f">unwrap</i>().<i class="f">len</i>(), <i class="n">1</i>);
+    }
+
+    <i class="a">#[tokio::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">everything_should_work_while_the_cache_is_down</i>() {
+        <i class="k">let</i> (dao, _) = <i class="f">cached</i>(<i class="t">FakeCache</i> { is_down: <i class="k">true</i>, ..<i class="t">Default</i>::<i class="f">default</i>() });
+        <i class="k">let</i> q = dao.<i class="f">create_question</i>(<i class="f">question</i>()).<i class="k">await</i>.<i class="f">unwrap</i>();
+        <i class="m">assert_eq!</i>(dao.<i class="f">get_questions</i>().<i class="k">await</i>.<i class="f">unwrap</i>(), <i class="m">vec!</i>[q.<i class="f">clone</i>()]);
+        dao.<i class="f">delete_question</i>(q.question_uuid).<i class="k">await</i>.<i class="f">unwrap</i>();
+        <i class="m">assert!</i>(dao.<i class="f">get_questions</i>().<i class="k">await</i>.<i class="f">unwrap</i>().<i class="f">is_empty</i>());
+    }
+
+    <i class="a">#[tokio::test]</i>
+    <i class="a">#[ignore = &quot;needs a Redis server; run with: cargo test -- --ignored&quot;]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">redis_cache_should_store_and_delete</i>() {
+        <i class="k">let</i> cache = <i class="t">RedisCache</i>::<i class="f">connect</i>(<i class="s">&quot;redis://127.0.0.1:6379&quot;</i>).<i class="k">await</i>.<i class="f">unwrap</i>();
+        <i class="k">let</i> key = <i class="s">&quot;test:stackoverflow:round_trip&quot;</i>;
+        cache.<i class="f">set</i>(key, <i class="s">&quot;value&quot;</i>, <i class="n">5</i>).<i class="k">await</i>.<i class="f">unwrap</i>();
+        <i class="m">assert_eq!</i>(cache.<i class="f">get</i>(key).<i class="k">await</i>.<i class="f">unwrap</i>(), <i class="t">Some</i>(<i class="s">&quot;value&quot;</i>.<i class="f">to_owned</i>()));
+        cache.<i class="f">delete</i>(key).<i class="k">await</i>.<i class="f">unwrap</i>();
+        <i class="m">assert_eq!</i>(cache.<i class="f">get</i>(key).<i class="k">await</i>.<i class="f">unwrap</i>(), <i class="t">None</i>);
+    }
+}</code></pre></figure>
+<p>The client itself makes no decisions, so write it right away. Its integration test is at the bottom of the file above.</p>
+<figure class="code"><figcaption><b>src/cache.rs</b><span>replace <code>impl CachedDao</code></span></figcaption><pre tabindex="0"><code><i class="k">impl</i> <i class="t">CachedDao</i> {
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">new</i>(
+        questions: <i class="t">Arc</i>&lt;<i class="k">dyn</i> <i class="t">QuestionsDao</i>&gt;,
+        answers: <i class="t">Arc</i>&lt;<i class="k">dyn</i> <i class="t">AnswersDao</i>&gt;,
+        cache: <i class="t">Arc</i>&lt;<i class="k">dyn</i> <i class="t">Cache</i>&gt;,
+    ) -&gt; <i class="k">Self</i> {
+        <i class="k">Self</i> { questions, answers, cache }
+    }
+}
+
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">RedisCache</i> {
+    connection: <i class="t">ConnectionManager</i>,
+}
+
+<i class="k">impl</i> <i class="t">RedisCache</i> {
+    <i class="k">pub</i> <i class="k">async</i> <i class="k">fn</i> <i class="f">connect</i>(url: &amp;str) -&gt; <i class="t">Result</i>&lt;<i class="k">Self</i>, <i class="t">RedisError</i>&gt; {
+        <i class="k">let</i> config = <i class="t">ConnectionManagerConfig</i>::<i class="f">new</i>()
+            .<i class="f">set_connection_timeout</i>(<i class="t">Some</i>(<i class="t">Duration</i>::<i class="f">from_millis</i>(<i class="n">500</i>)))
+            .<i class="f">set_response_timeout</i>(<i class="t">Some</i>(<i class="t">Duration</i>::<i class="f">from_millis</i>(<i class="n">500</i>)))
+            .<i class="f">set_number_of_retries</i>(<i class="n">1</i>);
+        <i class="k">let</i> client = redis::<i class="t">Client</i>::<i class="f">open</i>(url)?;
+        <i class="k">let</i> connection = <i class="t">ConnectionManager</i>::<i class="f">new_with_config</i>(client, config).<i class="k">await</i>?;
+        <i class="t">Ok</i>(<i class="k">Self</i> { connection })
+    }
+}
+
+<i class="a">#[async_trait]</i>
+<i class="k">impl</i> <i class="t">Cache</i> <i class="k">for</i> <i class="t">RedisCache</i> {
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">get</i>(&amp;<i class="k">self</i>, key: &amp;str) -&gt; <i class="t">Result</i>&lt;<i class="t">Option</i>&lt;<i class="t">String</i>&gt;, <i class="t">RedisError</i>&gt; {
+        <i class="k">self</i>.connection.<i class="f">clone</i>().<i class="f">get</i>(key).<i class="k">await</i>
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">set</i>(&amp;<i class="k">self</i>, key: &amp;str, value: &amp;str, ttl_seconds: u64) -&gt; <i class="t">Result</i>&lt;(), <i class="t">RedisError</i>&gt; {
+        <i class="k">self</i>.connection.<i class="f">clone</i>().<i class="f">set_ex</i>(key, value, ttl_seconds).<i class="k">await</i>
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">delete</i>(&amp;<i class="k">self</i>, key: &amp;str) -&gt; <i class="t">Result</i>&lt;(), <i class="t">RedisError</i>&gt; {
+        <i class="k">self</i>.connection.<i class="f">clone</i>().<i class="f">del</i>(key).<i class="k">await</i>
+    }
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/main.rs</b><span>replace the line <code>mod api;</code></span></figcaption><pre tabindex="0"><code><i class="k">mod</i> api;
+<i class="k">mod</i> cache;</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test cache::</code></figcaption><pre tabindex="0">test cache::tests::repeated_reads_should_come_from_the_cache ... FAILED
+  assertion `left == right` failed: should be the cached copy
+    left: 2
+    right: 1
+test result: FAILED. 4 passed; 1 failed; 1 ignored; 0 measured; 15 filtered out</pre></figure>
+<p>Only one test fails. The decorator just passes calls through, so it is always correct and never fast. The other tests are there to stop you from breaking that correctness while you make it fast.</p>
+<p><code>ConnectionManager</code> shares one connection between all requests and reconnects by itself. Cloning it is cheap, and each command needs <code>&amp;mut self</code>, which explains the <code>.clone()</code> calls.</p>
+<h3 id="a-first-attempt-cache-the-reads">A first attempt: cache the reads</h3>
+<figure class="code"><figcaption><b>src/cache.rs</b><span>add at the end of <code>impl CachedDao</code></span></figcaption><pre tabindex="0"><code>    <i class="c">/// Returns the cached value, or runs `load` and stores its result.</i>
+    <i class="k">async</i> <i class="k">fn</i> get_or_load&lt;<i class="t">T</i>&gt;(
+        &amp;<i class="k">self</i>,
+        key: &amp;str,
+        load: <i class="k">impl</i> <i class="t">Future</i>&lt;<i class="t">Output</i> = <i class="t">Result</i>&lt;<i class="t">T</i>, <i class="t">DBError</i>&gt;&gt; + <i class="t">Send</i>,
+    ) -&gt; <i class="t">Result</i>&lt;<i class="t">T</i>, <i class="t">DBError</i>&gt;
+    <i class="k">where</i>
+        <i class="t">T</i>: <i class="t">Serialize</i> + <i class="t">DeserializeOwned</i> + <i class="t">Send</i> + <i class="t">Sync</i>,
+    {
+        <i class="k">match</i> <i class="k">self</i>.cache.<i class="f">get</i>(key).<i class="k">await</i> {
+            <i class="t">Ok</i>(<i class="t">Some</i>(json)) =&gt; {
+                <i class="k">if</i> <i class="k">let</i> <i class="t">Ok</i>(value) = serde_json::<i class="f">from_str</i>(&amp;json) {
+                    <i class="k">return</i> <i class="t">Ok</i>(value);
+                }
+            }
+            <i class="t">Ok</i>(<i class="t">None</i>) =&gt; {}
+            <i class="t">Err</i>(error) =&gt; log::<i class="m">warn!</i>(<i class="s">&quot;cache read failed: {error}&quot;</i>),
+        }
+
+        <i class="k">let</i> value = load.<i class="k">await</i>?;
+        <i class="k">if</i> <i class="k">let</i> <i class="t">Ok</i>(json) = serde_json::<i class="f">to_string</i>(&amp;value) {
+            <i class="k">if</i> <i class="k">let</i> <i class="t">Err</i>(error) = <i class="k">self</i>.cache.<i class="f">set</i>(key, &amp;json, <i class="t">TTL_SECONDS</i>).<i class="k">await</i> {
+                log::<i class="m">warn!</i>(<i class="s">&quot;cache write failed: {error}&quot;</i>);
+            }
+        }
+        <i class="t">Ok</i>(value)
+    }</code></pre></figure>
+<figure class="code"><figcaption><b>src/cache.rs</b><span>replace the line <code>        self.questions.get_questions().await</code></span></figcaption><pre tabindex="0"><code>        <i class="k">self</i>.<i class="f">get_or_load</i>(<i class="t">QUESTIONS_KEY</i>, <i class="k">self</i>.questions.<i class="f">get_questions</i>()).<i class="k">await</i></code></pre></figure>
+<figure class="code"><figcaption><b>src/cache.rs</b><span>replace the line <code>        self.answers.get_answers(question_uuid).await</code></span></figcaption><pre tabindex="0"><code>        <i class="k">let</i> key = <i class="m">format!</i>(<i class="s">&quot;answers:{question_uuid}&quot;</i>);
+        <i class="k">self</i>.<i class="f">get_or_load</i>(&amp;key, <i class="k">self</i>.answers.<i class="f">get_answers</i>(question_uuid)).<i class="k">await</i></code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test cache::</code></figcaption><pre tabindex="0">test cache::tests::deleting_a_question_should_forget_its_answers ... FAILED
+test cache::tests::writes_should_be_visible_at_once ... FAILED
+test cache::tests::uuid_spelling_should_not_matter ... FAILED
+  assertion failed: dao.get_questions().await.unwrap().is_empty()
+  assertion `left == right` failed
+    left: 0
+    right: 1
+    left: 0
+    right: 1
+test result: FAILED. 2 passed; 3 failed; 1 ignored; 0 measured; 15 filtered out</pre></figure>
+<p>Now reads are fast and <em>wrong</em>. The invalidation tests that passed a minute ago caught it.</p>
+<p>Passing <code>self.questions.get_questions()</code> without <code>.await</code> hands over an unstarted future. Futures are lazy, so on a cache hit the query never runs.</p>
+<h3 id="green-invalidate-after-every-write">Green: invalidate after every write</h3>
+<figure class="code"><figcaption><b>src/cache.rs</b><span>add at the end of <code>impl CachedDao</code></span></figcaption><pre tabindex="0"><code>    <i class="k">async</i> <i class="k">fn</i> <i class="f">forget</i>(&amp;<i class="k">self</i>, key: &amp;str) {
+        <i class="k">if</i> <i class="k">let</i> <i class="t">Err</i>(error) = <i class="k">self</i>.cache.<i class="f">delete</i>(key).<i class="k">await</i> {
+            log::<i class="m">warn!</i>(<i class="s">&quot;cache delete failed, &#x27;{key}&#x27; may be stale for {TTL_SECONDS}s: {error}&quot;</i>);
+        }
+    }</code></pre></figure>
+<figure class="code"><figcaption><b>src/cache.rs</b><span>add at the end of the file</span></figcaption><pre tabindex="0"><code><i class="c">/// Parsing first gives every spelling of the same UUID the same key.</i>
+<i class="k">fn</i> <i class="f">answers_key</i>(question_uuid: &amp;str) -&gt; <i class="t">Result</i>&lt;<i class="t">String</i>, <i class="t">DBError</i>&gt; {
+    <i class="t">Ok</i>(<i class="m">format!</i>(<i class="s">&quot;answers:{}&quot;</i>, <i class="f">parse_uuid</i>(question_uuid)?))
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/cache.rs</b><span>replace <code>impl QuestionsDao for CachedDao</code></span></figcaption><pre tabindex="0"><code><i class="k">impl</i> <i class="t">QuestionsDao</i> <i class="k">for</i> <i class="t">CachedDao</i> {
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">create_question</i>(&amp;<i class="k">self</i>, question: <i class="t">Question</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">QuestionDetail</i>, <i class="t">DBError</i>&gt; {
+        <i class="k">let</i> created = <i class="k">self</i>.questions.<i class="f">create_question</i>(question).<i class="k">await</i>?;
+        <i class="k">self</i>.<i class="f">forget</i>(<i class="t">QUESTIONS_KEY</i>).<i class="k">await</i>;
+        <i class="t">Ok</i>(created)
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">delete_question</i>(&amp;<i class="k">self</i>, question_uuid: <i class="t">String</i>) -&gt; <i class="t">Result</i>&lt;(), <i class="t">DBError</i>&gt; {
+        <i class="k">let</i> answers_key = <i class="f">answers_key</i>(&amp;question_uuid)?;
+        <i class="k">self</i>.questions.<i class="f">delete_question</i>(question_uuid).<i class="k">await</i>?;
+        <i class="k">self</i>.<i class="f">forget</i>(<i class="t">QUESTIONS_KEY</i>).<i class="k">await</i>;
+        <i class="k">self</i>.<i class="f">forget</i>(&amp;answers_key).<i class="k">await</i>; <i class="c">// the database cascades, so the cache must too</i>
+        <i class="t">Ok</i>(())
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">get_questions</i>(&amp;<i class="k">self</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">Vec</i>&lt;<i class="t">QuestionDetail</i>&gt;, <i class="t">DBError</i>&gt; {
+        <i class="k">self</i>.<i class="f">get_or_load</i>(<i class="t">QUESTIONS_KEY</i>, <i class="k">self</i>.questions.<i class="f">get_questions</i>()).<i class="k">await</i>
+    }
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/cache.rs</b><span>replace <code>impl AnswersDao for CachedDao</code></span></figcaption><pre tabindex="0"><code><i class="k">impl</i> <i class="t">AnswersDao</i> <i class="k">for</i> <i class="t">CachedDao</i> {
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">create_answer</i>(&amp;<i class="k">self</i>, answer: <i class="t">Answer</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">AnswerDetail</i>, <i class="t">DBError</i>&gt; {
+        <i class="k">let</i> created = <i class="k">self</i>.answers.<i class="f">create_answer</i>(answer).<i class="k">await</i>?;
+        <i class="k">self</i>.<i class="f">forget</i>(&amp;<i class="f">answers_key</i>(&amp;created.question_uuid)?).<i class="k">await</i>;
+        <i class="t">Ok</i>(created)
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">delete_answer</i>(&amp;<i class="k">self</i>, answer_uuid: <i class="t">String</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">Option</i>&lt;<i class="t">String</i>&gt;, <i class="t">DBError</i>&gt; {
+        <i class="k">let</i> owner = <i class="k">self</i>.answers.<i class="f">delete_answer</i>(answer_uuid).<i class="k">await</i>?;
+        <i class="k">if</i> <i class="k">let</i> <i class="t">Some</i>(question_uuid) = &amp;owner {
+            <i class="k">self</i>.<i class="f">forget</i>(&amp;<i class="f">answers_key</i>(question_uuid)?).<i class="k">await</i>;
+        }
+        <i class="t">Ok</i>(owner)
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">get_answers</i>(&amp;<i class="k">self</i>, question_uuid: <i class="t">String</i>) -&gt; <i class="t">Result</i>&lt;<i class="t">Vec</i>&lt;<i class="t">AnswerDetail</i>&gt;, <i class="t">DBError</i>&gt; {
+        <i class="k">let</i> key = <i class="f">answers_key</i>(&amp;question_uuid)?;
+        <i class="k">self</i>.<i class="f">get_or_load</i>(&amp;key, <i class="k">self</i>.answers.<i class="f">get_answers</i>(question_uuid)).<i class="k">await</i>
+    }
+}</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test -- --include-ignored</code></figcaption><pre tabindex="0">test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<aside class="theory"><p class="lab">Theory</p><p class="ttl">What this cache still doesn't promise</p><p>One race remains. Request A misses the cache and reads the old list from Postgres. Request B then writes and deletes the entry. Finally A stores its old list. The entry is now stale until the TTL ends, at most 60 seconds. For a question list that is acceptable. For a bank balance it wouldn't be. Decide how stale a value may be <em>before</em> you cache it.</p></aside>
+<h3 id="switch-it-on">Switch it on</h3>
+<figure class="code"><figcaption><b>src/main.rs</b><span>replace <code>let state = AppState</code></span></figcaption><pre tabindex="0"><code>    <i class="k">let</i> questions = <i class="t">Arc</i>::<i class="f">new</i>(<i class="t">QuestionsDaoImpl</i>::<i class="f">new</i>(pool.<i class="f">clone</i>()));
+    <i class="k">let</i> answers = <i class="t">Arc</i>::<i class="f">new</i>(<i class="t">AnswersDaoImpl</i>::<i class="f">new</i>(pool));
+
+    <i class="k">let</i> redis_url = std::env::<i class="f">var</i>(<i class="s">&quot;REDIS_URL&quot;</i>).<i class="f">unwrap_or</i>(<i class="s">&quot;redis://127.0.0.1:6379&quot;</i>.<i class="f">to_owned</i>());
+    <i class="k">let</i> state = <i class="k">match</i> <i class="t">RedisCache</i>::<i class="f">connect</i>(&amp;redis_url).<i class="k">await</i> {
+        <i class="t">Ok</i>(cache) =&gt; {
+            <i class="k">let</i> dao = <i class="t">Arc</i>::<i class="f">new</i>(<i class="t">CachedDao</i>::<i class="f">new</i>(questions, answers, <i class="t">Arc</i>::<i class="f">new</i>(cache)));
+            <i class="t">AppState</i> { questions_dao: dao.<i class="f">clone</i>(), answers_dao: dao }
+        }
+        <i class="t">Err</i>(error) =&gt; {
+            log::<i class="m">warn!</i>(<i class="s">&quot;running without a cache: {error}&quot;</i>);
+            <i class="t">AppState</i> { questions_dao: questions, answers_dao: answers }
+        }
+    };</code></pre></figure>
+<figure class="code"><figcaption><b>src/main.rs</b><span>replace the line <code>use api::{app, AppState};</code></span></figcaption><pre tabindex="0"><code><i class="k">use</i> api::{app, <i class="t">AppState</i>};
+<i class="k">use</i> cache::{<i class="t">CachedDao</i>, <i class="t">RedisCache</i>};</code></pre></figure>
+<figure class="code"><figcaption><b>.env</b><span>write the whole file</span></figcaption><pre tabindex="0"><code>DATABASE_URL=postgres://postgres:postgrespw@localhost:55008/postgres
+REDIS_URL=redis://127.0.0.1:6379
+RUST_LOG=info</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test</code></figcaption><pre tabindex="0">test result: ok. 20 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out</pre></figure>
+<figure class="code"><figcaption><span>Terminal</span></figcaption><pre tabindex="0"><code>docker run --name so-redis -p <i class="n">6379</i>:<i class="n">6379</i> -d redis:<i class="n">7</i>
+cargo run
+
+<i class="c"># in a second terminal</i>
+curl localhost:<i class="n">8000</i>/questions
+redis-cli TTL questions
+redis-cli GET questions</code></pre></figure>
+<aside class="try"><p class="lab">Try it</p><p class="ttl">See the fallback</p><p>Stop Redis with <code>docker stop so-redis</code> and request the questions again. You still get an answer from Postgres, along with a warning in the log.</p></aside>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p>Start each one with a failing test.</p>
+<ul><li><strong>Better URLs.</strong> <code>GET</code> with a body is unusual, and browsers can't send one. Offer <code>GET /questions/:id/answers</code> with the <code>Path</code> extractor.</li><li><strong>Length limits.</strong> A title over 255 characters fails in Postgres and comes back as a 500. It should be a 400.</li><li><strong>Building without a database.</strong> Run <code>cargo sqlx prepare</code> and commit the <code>.sqlx</code> folder, and <code>query!</code> can check against that instead. The finished projects include it.</li><li><strong>CORS.</strong> A browser front end on another origin needs it. Add <code>CorsLayer</code> from the <code>tower-http</code> crate.</li></ul>
+<p>Next: <a href="3-auth-microservices.html">split a system into services that talk over gRPC</a>.</p>
+</main></div>
+</body></html>

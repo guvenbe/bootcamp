@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build gRPC microservices with tonic, test first</title>
+<style>
+:root{--bg:#f6f8f7;--panel:#fff;--ink:#18211f;--soft:#54625e;--line:#d5dcd9;--accent:#1f5f8b;--code:#eef2f1;--red:#b3261e;--redbg:#fdf0ee;--green:#1c7043;--greenbg:#edf7f1;--amber:#8a5a00;--k:#8c2f6b;--s:#2c6e36;--t:#1f5f8b;--n:#9a4a00;--c:#66746f;--m:#6a45b0;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#121817;--panel:#19211f;--ink:#e4ebe8;--soft:#9fb0aa;--line:#2f3b38;--accent:#7cb9e3;--code:#1b2422;--red:#ff9a8f;--redbg:#2b1a18;--green:#7fd3a2;--greenbg:#15271d;--amber:#e7b659;--k:#ec94c8;--s:#97d39a;--t:#8cc5ec;--n:#f0ae72;--c:#8b9c96;--m:#bfa2f5;color-scheme:dark}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:1.5rem}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif}
+a{color:var(--accent)}
+a:focus-visible,pre:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.top{border-bottom:1px solid var(--line);padding:.8rem 1.5rem;display:flex;gap:1.4rem;flex-wrap:wrap;font-size:.92rem}
+.top a{text-decoration:none}.top a[aria-current]{color:var(--ink);font-weight:600}
+.wrap{display:grid;grid-template-columns:17rem minmax(0,50rem);gap:3.5rem;max-width:76rem;margin:0 auto;padding:0 1.5rem 6rem}
+nav.toc{position:sticky;top:0;max-height:100vh;overflow:auto;padding:2.2rem 0;font-size:.88rem;line-height:1.4}
+nav.toc ul{list-style:none;margin:0;padding:0}nav.toc a{display:block;padding:.22rem 0;text-decoration:none;color:var(--soft)}
+nav.toc a:hover{color:var(--accent)}nav.toc .l2{margin-top:.7rem}nav.toc .l2 a{color:var(--ink);font-weight:600}nav.toc .l3{padding-left:.8rem}
+nav.toc summary{display:none}
+h1{font-size:clamp(2rem,4.5vw,2.9rem);line-height:1.12;letter-spacing:-.02em;margin:2.4rem 0 1rem;text-wrap:balance}
+.lede{font-size:1.18rem;color:var(--soft);margin:0 0 1.2rem}.folders{font-size:.95rem;border-block:1px solid var(--line);padding:.8rem 0;margin:0 0 2rem}
+h2{font-size:1.75rem;line-height:1.2;letter-spacing:-.01em;margin:4rem 0 1rem;padding-top:1.4rem;border-top:2px solid var(--ink);text-wrap:balance}
+h3{font-size:1.25rem;margin:2.4rem 0 .6rem;line-height:1.3}h4{margin:1.6rem 0 .4rem}
+p,ul,ol{margin:0 0 1rem}li{margin:.25rem 0}
+code,pre{font-family:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace}
+:not(pre)>code{font-size:.86em;background:var(--code);border-radius:3px;padding:.1em .3em;overflow-wrap:anywhere}
+h1 code,h2 code,h3 code{background:none!important;padding:0!important}
+figure{margin:1.2rem 0;border:1px solid var(--line);border-radius:6px;background:var(--panel);overflow:hidden}
+figcaption{display:flex;flex-wrap:wrap;gap:.2rem .9rem;align-items:baseline;padding:.45rem .9rem;border-bottom:1px solid var(--line);font-size:.84rem;color:var(--soft)}
+figcaption b{color:var(--ink);font-family:ui-monospace,"SF Mono",Menlo,monospace;font-weight:600}
+pre{margin:0;padding:.9rem;overflow-x:auto;font-size:.82rem;line-height:1.55;tab-size:4}
+pre i{font-style:normal}.k{color:var(--k)}.s{color:var(--s)}.t{color:var(--t)}.n{color:var(--n)}.c{color:var(--c);font-style:italic!important}.m{color:var(--m)}.a{color:var(--n)}.l{color:var(--n)}
+.run.red{background:var(--redbg);border-color:var(--red)}.run.green{background:var(--greenbg);border-color:var(--green)}
+.run figcaption{border:0;padding-bottom:0}.run.red b{color:var(--red)}.run.green b{color:var(--green)}.run code{background:none!important}
+.run pre{white-space:pre-wrap;overflow-wrap:anywhere}
+aside{margin:1.5rem 0;padding:1rem 1.2rem .3rem;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+aside .lab{margin:0;font-size:.82rem;font-weight:600;color:var(--accent)}aside .ttl{font-weight:600;margin:0 0 .5rem}
+aside.warn .lab{color:var(--red)}aside.differs .lab{color:var(--amber)}aside.try .lab{color:var(--green)}
+aside figure{margin:.8rem 0}
+.tw{overflow-x:auto;margin:0 0 1.2rem}table{border-collapse:collapse;width:100%;font-size:.93rem}th,td{text-align:left;vertical-align:top;padding:.5rem .8rem .5rem 0;border-bottom:1px solid var(--line)}
+.dia{padding:1rem;background:var(--panel)}.dia svg{width:100%;height:auto;display:block}.dia text{font:13px ui-monospace,Menlo,monospace;fill:var(--ink)}.dia .sm{font-size:11.5px;fill:var(--soft)}.dia rect{fill:var(--code);stroke:var(--soft)}.dia .hot rect,.dia rect.hot{stroke:var(--accent);stroke-width:2}.dia path{stroke:var(--soft);fill:none;stroke-width:1.5}.dia marker path{fill:var(--soft);stroke:none}
+@media(max-width:60rem){.wrap{display:block}nav.toc{position:static;max-height:none;padding:1rem 0 0}nav.toc summary{display:list-item;font-weight:600;cursor:pointer}}
+@media print{nav.toc,.top{display:none}.wrap{display:block}pre{white-space:pre-wrap}}
+</style>
+</head>
+<body>
+<div class="top"><a href="index.html">All tutorials</a><a href="1-jira-cli.html">1. Jira CLI</a><a href="2-stackoverflow-axum.html">2. Axum API</a><a href="3-auth-microservices.html" aria-current="page">3. gRPC microservices</a></div>
+<div class="wrap">
+<nav class="toc" aria-label="Contents"><details open><summary>Contents</summary><ul><li class="l2"><a href="#what-you-will-build">What you will build</a></li><li class="l2"><a href="#1-set-up-one-project-with-three-programs">1. Set up one project with three programs</a></li><li class="l3"><a href="#write-the-contract">Write the contract</a></li><li class="l3"><a href="#generate-rust-from-it">Generate Rust from it</a></li><li class="l2"><a href="#2-users-and-passwords">2. Users and passwords</a></li><li class="l2"><a href="#3-sessions">3. Sessions</a></li><li class="l2"><a href="#4-the-auth-service">4. The auth service</a></li><li class="l2"><a href="#5-start-the-server">5. Start the server</a></li><li class="l3"><a href="#red-call-it-through-the-generated-client">Red: call it through the generated client</a></li><li class="l2"><a href="#6-the-health-checker">6. The health checker</a></li><li class="l3"><a href="#red-a-healthy-service-and-two-sick-ones">Red: a healthy service and two sick ones</a></li><li class="l2"><a href="#7-the-command-line-client">7. The command-line client</a></li><li class="l3"><a href="#red-test-the-arguments">Red: test the arguments</a></li><li class="l2"><a href="#8-run-everything">8. Run everything</a></li><li class="l2"><a href="#9-containers-and-automatic-tests">9. Containers and automatic tests</a></li><li class="l3"><a href="#one-dockerfile-for-both-services">One Dockerfile for both services</a></li><li class="l3"><a href="#run-the-tests-on-every-push">Run the tests on every push</a></li><li class="l2"><a href="#10-keep-sessions-in-redis">10. Keep sessions in Redis</a></li><li class="l3"><a href="#refactor-make-the-trait-async-and-fallible">Refactor: make the trait async and fallible</a></li><li class="l3"><a href="#check-the-failure-path">Check the failure path</a></li><li class="l3"><a href="#red-the-same-contract-on-redis">Red: the same contract, on Redis</a></li><li class="l3"><a href="#choose-the-store-at-start-up">Choose the store at start-up</a></li><li class="l2"><a href="#where-to-go-next">Where to go next</a></li></ul></details></nav>
+<main><h1>Build gRPC microservices with tonic, test first</h1><p class="lede">An authentication service, a health checker that watches it, and a command-line client, all speaking gRPC. You build them from an empty folder with a failing test before each piece. In the last part, sessions move into Redis so they survive a restart.</p><p class="folders">Finished code: <code>auth-microservices/</code> (parts 1 to 9) and <code>auth-microservices-redis/</code> (with part 10), next to this file.</p>
+<h2 id="what-you-will-build">What you will build</h2>
+<figure class="dia"><svg viewBox="0 0 700 190" role="img" aria-label="Client and health check both call the auth service over gRPC; the auth service uses users and sessions"><defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z"/></marker></defs><rect x="5" y="15" width="150" height="50" rx="5"/><text x="80" y="45" text-anchor="middle">client</text><rect x="5" y="125" width="150" height="50" rx="5"/><text x="80" y="155" text-anchor="middle">health-check</text><rect class="hot" x="290" y="70" width="150" height="50" rx="5"/><text x="365" y="100" text-anchor="middle">auth :50051</text><rect x="545" y="15" width="150" height="50" rx="5"/><text x="620" y="45" text-anchor="middle">Users</text><rect x="545" y="125" width="150" height="50" rx="5"/><text x="620" y="155" text-anchor="middle">Sessions</text><path d="M155 45L284 86" marker-end="url(#ar)"/><path d="M155 145L284 104" marker-end="url(#ar)"/><path d="M440 86L539 45" marker-end="url(#ar)"/><path d="M440 104L539 145" marker-end="url(#ar)"/><text class="sm" x="205" y="52">gRPC</text><text class="sm" x="205" y="148">gRPC</text></svg></figure>
+<div class="tw"><table><thead><tr><th>Program</th><th>Job</th></tr></thead><tbody><tr><td><code>auth</code></td><td>Sign up, sign in and sign out</td></tr><tr><td><code>health-check</code></td><td>Every 3 seconds, runs through all three calls and reports</td></tr><tr><td><code>client</code></td><td>Lets you make the calls from a terminal</td></tr></tbody></table></div>
+<p>The work follows the TDD cycle: a <strong>red</strong> test that fails, the least code that turns it <strong>green</strong>, then a tidy-up. The red and green panels are real output from running these exact blocks in order.</p>
+<aside class="theory"><p class="lab">Theory</p><p class="ttl">Microservices, gRPC and Protocol Buffers</p><p>A <strong>microservice</strong> is a small program that is deployed on its own and talks to others over the network. Teams gain independence and pay for it with network failures, versioning and more operations work. Three tiny programs don't need this. They are a practice ground.</p>
+<p><strong>gRPC</strong> makes a network call look like a function call. You describe the service once in a <code>.proto</code> file, and a generator writes the client and server code. Messages travel as <strong>Protocol Buffers</strong>, a compact binary format, over HTTP/2.</p>
+<p>Compared with JSON over HTTP, you get a strict contract and smaller messages, and lose the ability to read them by eye or call them from a browser without a proxy.</p></aside>
+<h2 id="1-set-up-one-project-with-three-programs">1. Set up one project with three programs</h2>
+<p>You need the Protocol Buffers compiler, <code>protoc</code>:</p>
+<figure class="code"><figcaption><span>Terminal</span></figcaption><pre tabindex="0"><code>brew install protobuf      <i class="c"># macOS</i>
+sudo apt install protobuf-compiler   <i class="c"># Debian or Ubuntu</i>
+protoc --version
+
+cargo new auth-microservices
+cd auth-microservices
+rm src/main.rs
+mkdir -p proto src/auth-service src/client src/health-check-service</code></pre></figure>
+<aside class="warn"><p class="lab">Watch out</p><p class="ttl">If <code>protoc</code> crashes with "Library not loaded"</p><p>Homebrew sometimes updates <code>abseil</code> without rebuilding <code>protobuf</code>, and <code>protoc</code> then can't start. Run <code>brew upgrade protobuf</code> or <code>brew reinstall protobuf</code>. You can also point the build at another copy with the <code>PROTOC</code> environment variable.</p></aside>
+<figure class="code"><figcaption><b>Cargo.toml</b><span>write the whole file</span></figcaption><pre tabindex="0"><code>[package]
+name = <i class="s">&quot;auth-microservices&quot;</i>
+version = <i class="s">&quot;0.1.0&quot;</i>
+edition = <i class="s">&quot;2021&quot;</i>
+
+[[bin]]
+name = <i class="s">&quot;auth&quot;</i>
+path = <i class="s">&quot;src/auth-service/main.rs&quot;</i>
+
+[[bin]]
+name = <i class="s">&quot;client&quot;</i>
+path = <i class="s">&quot;src/client/main.rs&quot;</i>
+
+[[bin]]
+name = <i class="s">&quot;health-check&quot;</i>
+path = <i class="s">&quot;src/health-check-service/main.rs&quot;</i>
+
+[dependencies]
+tonic = <i class="s">&quot;0.9&quot;</i>
+prost = <i class="s">&quot;0.11&quot;</i>
+tokio = { version = <i class="s">&quot;1.27&quot;</i>, features = [<i class="s">&quot;macros&quot;</i>, <i class="s">&quot;rt-multi-thread&quot;</i>, <i class="s">&quot;time&quot;</i>, <i class="s">&quot;net&quot;</i>] }
+uuid = { version = <i class="s">&quot;1.2&quot;</i>, features = [<i class="s">&quot;v4&quot;</i>] }
+pbkdf2 = { version = <i class="s">&quot;0.12&quot;</i>, features = [<i class="s">&quot;simple&quot;</i>] }
+rand_core = { version = <i class="s">&quot;0.6&quot;</i>, features = [<i class="s">&quot;std&quot;</i>] }
+clap = { version = <i class="s">&quot;4.2&quot;</i>, features = [<i class="s">&quot;derive&quot;</i>] }
+
+[dev-dependencies]
+tokio-stream = { version = <i class="s">&quot;0.1&quot;</i>, features = [<i class="s">&quot;net&quot;</i>] }
+
+[build-dependencies]
+tonic-build = <i class="s">&quot;0.9&quot;</i>
+
+<i class="c"># Password hashing is slow by design, and painfully slow without optimisation.</i>
+[profile.dev.package.<i class="s">&quot;*&quot;</i>]
+opt-level = <i class="n">2</i></code></pre></figure>
+<p>One package can hold several programs, each with its own <code>[[bin]]</code> entry. Keeping related services in one repository is called a <strong>monorepo</strong>.</p>
+<h3 id="write-the-contract">Write the contract</h3>
+<figure class="code"><figcaption><b>proto/authentication.proto</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">syntax</i> = <i class="s">&quot;proto3&quot;</i>;
+<i class="k">package</i> authentication;
+
+<i class="k">service</i> Auth {
+    <i class="k">rpc</i> SignUp (SignUpRequest) <i class="k">returns</i> (SignUpResponse);
+    <i class="k">rpc</i> SignIn (SignInRequest) <i class="k">returns</i> (SignInResponse);
+    <i class="k">rpc</i> SignOut (SignOutRequest) <i class="k">returns</i> (SignOutResponse);
+}
+
+<i class="k">message</i> SignUpRequest {
+    <i class="k">string</i> username = <i class="n">1</i>;
+    <i class="k">string</i> password = <i class="n">2</i>;
+}
+
+<i class="k">message</i> SignUpResponse {
+    StatusCode statusCode = <i class="n">1</i>;
+}
+
+<i class="k">message</i> SignInRequest {
+    <i class="k">string</i> username = <i class="n">1</i>;
+    <i class="k">string</i> password = <i class="n">2</i>;
+}
+
+<i class="k">message</i> SignInResponse {
+    StatusCode statusCode = <i class="n">1</i>;
+    <i class="k">string</i> userUuid = <i class="n">2</i>;
+    <i class="k">string</i> sessionToken = <i class="n">3</i>;
+}
+
+<i class="k">message</i> SignOutRequest {
+    <i class="k">string</i> sessionToken = <i class="n">1</i>;
+}
+
+<i class="k">message</i> SignOutResponse {
+    StatusCode statusCode = <i class="n">1</i>;
+}
+
+<i class="k">enum</i> StatusCode {
+    FAILURE = <i class="n">0</i>;
+    SUCCESS = <i class="n">1</i>;
+}</code></pre></figure>
+<p>The numbers are <strong>field tags</strong>, not values. The binary format sends tags instead of names, so you may rename a field freely but must never reuse or change its number. The enum's zero value is the default for a missing field. With <code>FAILURE = 0</code>, an empty response reads as a failure, which is the safe direction.</p>
+<h3 id="generate-rust-from-it">Generate Rust from it</h3>
+<figure class="code"><figcaption><b>build.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">fn</i> <i class="f">main</i>() -&gt; <i class="t">Result</i>&lt;(), <i class="t">Box</i>&lt;<i class="k">dyn</i> std::error::<i class="t">Error</i>&gt;&gt; {
+    tonic_build::<i class="f">compile_protos</i>(<i class="s">&quot;proto/authentication.proto&quot;</i>)?;
+    <i class="t">Ok</i>(())
+}</code></pre></figure>
+<p>Cargo compiles and runs <code>build.rs</code> <strong>before</strong> the rest of the package. The generated code goes to a build folder, and <code>tonic::include_proto!</code> pulls it in. You never edit it.</p>
+<p>Give each program an empty <code>main</code> for now:</p>
+<figure class="code"><figcaption><b>src/auth-service/main.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">mod</i> users;
+
+<i class="k">fn</i> <i class="f">main</i>() {}</code></pre></figure>
+<figure class="code"><figcaption><b>src/client/main.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">fn</i> <i class="f">main</i>() {}</code></pre></figure>
+<figure class="code"><figcaption><b>src/health-check-service/main.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">fn</i> <i class="f">main</i>() {}</code></pre></figure>
+<h2 id="2-users-and-passwords">2. Users and passwords</h2>
+<aside class="theory"><p class="lab">Theory</p><p class="ttl">How to store a password</p><p>You don't. You store a <strong>hash</strong>, the output of a one-way function, and compare hashes at sign-in.</p>
+<ul><li>A random <strong>salt</strong> per user means two users with the same password get different hashes, so tables of precomputed hashes are useless.</li><li>The hash is <strong>slow on purpose</strong>. PBKDF2 repeats its inner function hundreds of thousands of times. One sign-in barely notices, while guessing billions of passwords becomes impractical.</li></ul>
+<p>The stored text, such as <code>$pbkdf2-sha256$i=600000,l=32$salt$hash</code>, contains the settings and the salt, so verification needs nothing else.</p></aside>
+<h3 id="red">Red</h3>
+<figure class="code"><figcaption><b>src/auth-service/users.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> std::collections::<i class="t">HashMap</i>;
+
+<i class="k">use</i> pbkdf2::{
+    password_hash::{<i class="t">PasswordHash</i>, <i class="t">PasswordHasher</i>, <i class="t">PasswordVerifier</i>, <i class="t">SaltString</i>},
+    <i class="t">Pbkdf2</i>,
+};
+<i class="k">use</i> rand_core::<i class="t">OsRng</i>;
+<i class="k">use</i> uuid::<i class="t">Uuid</i>;
+
+<i class="k">pub</i> <i class="k">trait</i> <i class="t">Users</i> {
+    <i class="k">fn</i> <i class="f">create_user</i>(&amp;<i class="k">mut</i> <i class="k">self</i>, username: <i class="t">String</i>, password: <i class="t">String</i>) -&gt; <i class="t">Result</i>&lt;(), <i class="t">String</i>&gt;;
+    <i class="k">fn</i> <i class="f">get_user_uuid</i>(&amp;<i class="k">self</i>, username: <i class="t">String</i>, password: <i class="t">String</i>) -&gt; <i class="t">Option</i>&lt;<i class="t">String</i>&gt;;
+    <i class="k">fn</i> <i class="f">delete_user</i>(&amp;<i class="k">mut</i> <i class="k">self</i>, user_uuid: <i class="t">String</i>);
+}
+
+<i class="a">#[derive(Clone)]</i>
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">User</i> {
+    user_uuid: <i class="t">String</i>,
+    username: <i class="t">String</i>,
+    password: <i class="t">String</i>,
+}
+
+<i class="a">#[derive(Default)]</i>
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">UsersImpl</i> {
+    uuid_to_user: <i class="t">HashMap</i>&lt;<i class="t">String</i>, <i class="t">User</i>&gt;,
+    username_to_user: <i class="t">HashMap</i>&lt;<i class="t">String</i>, <i class="t">User</i>&gt;,
+}
+
+<i class="k">impl</i> <i class="t">Users</i> <i class="k">for</i> <i class="t">UsersImpl</i> {
+    <i class="k">fn</i> <i class="f">create_user</i>(&amp;<i class="k">mut</i> <i class="k">self</i>, username: <i class="t">String</i>, password: <i class="t">String</i>) -&gt; <i class="t">Result</i>&lt;(), <i class="t">String</i>&gt; {
+        <i class="m">todo!</i>()
+    }
+
+    <i class="k">fn</i> <i class="f">get_user_uuid</i>(&amp;<i class="k">self</i>, username: <i class="t">String</i>, password: <i class="t">String</i>) -&gt; <i class="t">Option</i>&lt;<i class="t">String</i>&gt; {
+        <i class="m">todo!</i>()
+    }
+
+    <i class="k">fn</i> <i class="f">delete_user</i>(&amp;<i class="k">mut</i> <i class="k">self</i>, user_uuid: <i class="t">String</i>) {
+        <i class="m">todo!</i>()
+    }
+}
+
+<i class="a">#[cfg(test)]</i>
+<i class="k">mod</i> tests {
+    <i class="k">use</i> <i class="k">super</i>::*;
+
+    <i class="k">fn</i> <i class="f">users_with_alice</i>() -&gt; <i class="t">UsersImpl</i> {
+        <i class="k">let</i> <i class="k">mut</i> users = <i class="t">UsersImpl</i>::<i class="f">default</i>();
+        users.<i class="f">create_user</i>(<i class="s">&quot;alice&quot;</i>.<i class="f">to_owned</i>(), <i class="s">&quot;secret&quot;</i>.<i class="f">to_owned</i>()).<i class="f">unwrap</i>();
+        users
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">should_find_user_with_the_right_password</i>() {
+        <i class="k">let</i> users = <i class="f">users_with_alice</i>();
+        <i class="m">assert!</i>(users.<i class="f">get_user_uuid</i>(<i class="s">&quot;alice&quot;</i>.<i class="f">to_owned</i>(), <i class="s">&quot;secret&quot;</i>.<i class="f">to_owned</i>()).<i class="f">is_some</i>());
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">should_reject_wrong_password_and_unknown_user</i>() {
+        <i class="k">let</i> users = <i class="f">users_with_alice</i>();
+        <i class="m">assert_eq!</i>(users.<i class="f">get_user_uuid</i>(<i class="s">&quot;alice&quot;</i>.<i class="f">to_owned</i>(), <i class="s">&quot;wrong&quot;</i>.<i class="f">to_owned</i>()), <i class="t">None</i>);
+        <i class="m">assert_eq!</i>(users.<i class="f">get_user_uuid</i>(<i class="s">&quot;bob&quot;</i>.<i class="f">to_owned</i>(), <i class="s">&quot;secret&quot;</i>.<i class="f">to_owned</i>()), <i class="t">None</i>);
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">should_reject_a_taken_username</i>() {
+        <i class="k">let</i> <i class="k">mut</i> users = <i class="f">users_with_alice</i>();
+        <i class="m">assert!</i>(users.<i class="f">create_user</i>(<i class="s">&quot;alice&quot;</i>.<i class="f">to_owned</i>(), <i class="s">&quot;other&quot;</i>.<i class="f">to_owned</i>()).<i class="f">is_err</i>());
+        <i class="m">assert_eq!</i>(users.uuid_to_user.<i class="f">len</i>(), <i class="n">1</i>);
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">should_never_store_the_plain_password</i>() {
+        <i class="k">let</i> users = <i class="f">users_with_alice</i>();
+        <i class="k">let</i> stored = &amp;users.username_to_user[<i class="s">&quot;alice&quot;</i>].password;
+        <i class="m">assert!</i>(stored.<i class="f">starts_with</i>(<i class="s">&quot;$pbkdf2-sha256$&quot;</i>));
+        <i class="m">assert!</i>(!stored.<i class="f">contains</i>(<i class="s">&quot;secret&quot;</i>));
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">should_delete_user</i>() {
+        <i class="k">let</i> <i class="k">mut</i> users = <i class="f">users_with_alice</i>();
+        <i class="k">let</i> uuid = users.<i class="f">get_user_uuid</i>(<i class="s">&quot;alice&quot;</i>.<i class="f">to_owned</i>(), <i class="s">&quot;secret&quot;</i>.<i class="f">to_owned</i>()).<i class="f">unwrap</i>();
+        users.<i class="f">delete_user</i>(uuid);
+        <i class="m">assert!</i>(users.uuid_to_user.<i class="f">is_empty</i>());
+        <i class="m">assert!</i>(users.username_to_user.<i class="f">is_empty</i>());
+    }
+}</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test --bin auth</code></figcaption><pre tabindex="0">test users::tests::should_reject_wrong_password_and_unknown_user ... FAILED
+test users::tests::should_never_store_the_plain_password ... FAILED
+test users::tests::should_find_user_with_the_right_password ... FAILED
+test users::tests::should_reject_a_taken_username ... FAILED
+test users::tests::should_delete_user ... FAILED
+  not yet implemented
+  not yet implemented
+  not yet implemented
+test result: FAILED. 0 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<h3 id="green">Green</h3>
+<figure class="code"><figcaption><b>src/auth-service/users.rs</b><span>replace <code>impl Users for UsersImpl</code></span></figcaption><pre tabindex="0"><code><i class="k">impl</i> <i class="t">Users</i> <i class="k">for</i> <i class="t">UsersImpl</i> {
+    <i class="k">fn</i> <i class="f">create_user</i>(&amp;<i class="k">mut</i> <i class="k">self</i>, username: <i class="t">String</i>, password: <i class="t">String</i>) -&gt; <i class="t">Result</i>&lt;(), <i class="t">String</i>&gt; {
+        <i class="k">if</i> <i class="k">self</i>.username_to_user.<i class="f">contains_key</i>(&amp;username) {
+            <i class="k">return</i> <i class="t">Err</i>(<i class="s">&quot;Unable to create user. Username already exists.&quot;</i>.<i class="f">to_owned</i>());
+        }
+
+        <i class="k">let</i> salt = <i class="t">SaltString</i>::<i class="f">generate</i>(&amp;<i class="k">mut</i> <i class="t">OsRng</i>);
+        <i class="k">let</i> hashed_password = <i class="t">Pbkdf2</i>
+            .<i class="f">hash_password</i>(password.<i class="f">as_bytes</i>(), &amp;salt)
+            .<i class="f">map_err</i>(|e| <i class="m">format!</i>(<i class="s">&quot;Failed to hash password: {e}&quot;</i>))?
+            .<i class="f">to_string</i>();
+
+        <i class="k">let</i> user = <i class="t">User</i> {
+            user_uuid: <i class="t">Uuid</i>::<i class="f">new_v4</i>().<i class="f">to_string</i>(),
+            username: username.<i class="f">clone</i>(),
+            password: hashed_password,
+        };
+        <i class="k">self</i>.username_to_user.<i class="f">insert</i>(username, user.<i class="f">clone</i>());
+        <i class="k">self</i>.uuid_to_user.<i class="f">insert</i>(user.user_uuid.<i class="f">clone</i>(), user);
+        <i class="t">Ok</i>(())
+    }
+
+    <i class="k">fn</i> <i class="f">get_user_uuid</i>(&amp;<i class="k">self</i>, username: <i class="t">String</i>, password: <i class="t">String</i>) -&gt; <i class="t">Option</i>&lt;<i class="t">String</i>&gt; {
+        <i class="k">let</i> user = <i class="k">self</i>.username_to_user.<i class="f">get</i>(&amp;username)?;
+        <i class="k">let</i> hash = <i class="t">PasswordHash</i>::<i class="f">new</i>(&amp;user.password).<i class="f">ok</i>()?;
+        <i class="t">Pbkdf2</i>.<i class="f">verify_password</i>(password.<i class="f">as_bytes</i>(), &amp;hash).<i class="f">ok</i>()?;
+        <i class="t">Some</i>(user.user_uuid.<i class="f">clone</i>())
+    }
+
+    <i class="k">fn</i> <i class="f">delete_user</i>(&amp;<i class="k">mut</i> <i class="k">self</i>, user_uuid: <i class="t">String</i>) {
+        <i class="k">if</i> <i class="k">let</i> <i class="t">Some</i>(user) = <i class="k">self</i>.uuid_to_user.<i class="f">remove</i>(&amp;user_uuid) {
+            <i class="k">self</i>.username_to_user.<i class="f">remove</i>(&amp;user.username);
+        }
+    }
+}</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test --bin auth</code></figcaption><pre tabindex="0">test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<ul><li><code>?</code> works on <code>Option</code> too: <code>get(&amp;username)?</code> returns <code>None</code> early. In <code>get_user_uuid</code>, three steps can fail, and each ends the function in one character.</li><li><code>.ok()</code> turns a <code>Result</code> into an <code>Option</code> when the error itself doesn't matter.</li><li><code>OsRng</code> takes randomness from the operating system, the right source for anything about security.</li><li>Always compare with <code>verify_password</code>, never with <code>==</code>. It takes the same time wherever the first difference is, so timing reveals nothing.</li></ul>
+<h2 id="3-sessions">3. Sessions</h2>
+<p>After sign-in, the client gets a random <strong>session token</strong> to show instead of the password. Signing out makes the token worthless.</p>
+<aside class="differs"><p class="lab">Differs from the original solution</p><p class="ttl">The original can't actually sign you out</p><p>The bootcamp solution stores sessions as <em>user id → token</em>, but <code>sign_out</code> passes the <em>token</em> to <code>delete_session</code>, which looks it up as a user id. Nothing is ever found, nothing is deleted, and the reply still says <code>SUCCESS</code>. Its test only checks the reply. Here the map is <em>token → user id</em>, and the tests check the effect.</p></aside>
+<h3 id="red-2">Red</h3>
+<figure class="code"><figcaption><b>src/auth-service/sessions.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> std::collections::<i class="t">HashMap</i>;
+
+<i class="k">use</i> uuid::<i class="t">Uuid</i>;
+
+<i class="k">pub</i> <i class="k">trait</i> <i class="t">Sessions</i> {
+    <i class="k">fn</i> <i class="f">create_session</i>(&amp;<i class="k">mut</i> <i class="k">self</i>, user_uuid: &amp;str) -&gt; <i class="t">String</i>;
+    <i class="c">/// Which user does this token belong to? Other services would call this.</i>
+    <i class="a">#[allow(dead_code)]</i>
+    <i class="k">fn</i> <i class="f">get_user</i>(&amp;<i class="k">self</i>, session_token: &amp;str) -&gt; <i class="t">Option</i>&lt;<i class="t">String</i>&gt;;
+    <i class="k">fn</i> <i class="f">delete_session</i>(&amp;<i class="k">mut</i> <i class="k">self</i>, session_token: &amp;str);
+}
+
+<i class="a">#[derive(Default)]</i>
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">SessionsImpl</i> {
+    token_to_user: <i class="t">HashMap</i>&lt;<i class="t">String</i>, <i class="t">String</i>&gt;,
+}
+
+<i class="k">impl</i> <i class="t">Sessions</i> <i class="k">for</i> <i class="t">SessionsImpl</i> {
+    <i class="k">fn</i> <i class="f">create_session</i>(&amp;<i class="k">mut</i> <i class="k">self</i>, user_uuid: &amp;str) -&gt; <i class="t">String</i> {
+        <i class="m">todo!</i>()
+    }
+
+    <i class="k">fn</i> <i class="f">get_user</i>(&amp;<i class="k">self</i>, session_token: &amp;str) -&gt; <i class="t">Option</i>&lt;<i class="t">String</i>&gt; {
+        <i class="m">todo!</i>()
+    }
+
+    <i class="k">fn</i> <i class="f">delete_session</i>(&amp;<i class="k">mut</i> <i class="k">self</i>, session_token: &amp;str) {
+        <i class="m">todo!</i>()
+    }
+}
+
+<i class="a">#[cfg(test)]</i>
+<i class="k">mod</i> tests {
+    <i class="k">use</i> <i class="k">super</i>::*;
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">token_should_identify_the_user_until_deleted</i>() {
+        <i class="k">let</i> <i class="k">mut</i> sessions = <i class="t">SessionsImpl</i>::<i class="f">default</i>();
+
+        <i class="k">let</i> token = sessions.<i class="f">create_session</i>(<i class="s">&quot;alice-id&quot;</i>);
+        <i class="m">assert_eq!</i>(sessions.<i class="f">get_user</i>(&amp;token), <i class="t">Some</i>(<i class="s">&quot;alice-id&quot;</i>.<i class="f">to_owned</i>()));
+
+        sessions.<i class="f">delete_session</i>(&amp;token);
+        <i class="m">assert_eq!</i>(sessions.<i class="f">get_user</i>(&amp;token), <i class="t">None</i>);
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">signing_out_on_one_device_should_keep_the_other</i>() {
+        <i class="k">let</i> <i class="k">mut</i> sessions = <i class="t">SessionsImpl</i>::<i class="f">default</i>();
+        <i class="k">let</i> laptop = sessions.<i class="f">create_session</i>(<i class="s">&quot;alice-id&quot;</i>);
+        <i class="k">let</i> phone = sessions.<i class="f">create_session</i>(<i class="s">&quot;alice-id&quot;</i>);
+        <i class="m">assert_ne!</i>(laptop, phone);
+
+        sessions.<i class="f">delete_session</i>(&amp;laptop);
+
+        <i class="m">assert_eq!</i>(sessions.<i class="f">get_user</i>(&amp;phone), <i class="t">Some</i>(<i class="s">&quot;alice-id&quot;</i>.<i class="f">to_owned</i>()));
+    }
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/auth-service/main.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">mod</i> sessions;
+<i class="k">mod</i> users;
+
+<i class="k">fn</i> <i class="f">main</i>() {}</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test --bin auth sessions</code></figcaption><pre tabindex="0">test sessions::tests::token_should_identify_the_user_until_deleted ... FAILED
+test sessions::tests::signing_out_on_one_device_should_keep_the_other ... FAILED
+  not yet implemented
+  not yet implemented
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 5 filtered out</pre></figure>
+<h3 id="green-2">Green</h3>
+<figure class="code"><figcaption><b>src/auth-service/sessions.rs</b><span>replace <code>impl Sessions for SessionsImpl</code></span></figcaption><pre tabindex="0"><code><i class="k">impl</i> <i class="t">Sessions</i> <i class="k">for</i> <i class="t">SessionsImpl</i> {
+    <i class="k">fn</i> <i class="f">create_session</i>(&amp;<i class="k">mut</i> <i class="k">self</i>, user_uuid: &amp;str) -&gt; <i class="t">String</i> {
+        <i class="k">let</i> token = <i class="t">Uuid</i>::<i class="f">new_v4</i>().<i class="f">to_string</i>();
+        <i class="k">self</i>.token_to_user.<i class="f">insert</i>(token.<i class="f">clone</i>(), user_uuid.<i class="f">to_owned</i>());
+        token
+    }
+
+    <i class="k">fn</i> <i class="f">get_user</i>(&amp;<i class="k">self</i>, session_token: &amp;str) -&gt; <i class="t">Option</i>&lt;<i class="t">String</i>&gt; {
+        <i class="k">self</i>.token_to_user.<i class="f">get</i>(session_token).<i class="f">cloned</i>()
+    }
+
+    <i class="k">fn</i> <i class="f">delete_session</i>(&amp;<i class="k">mut</i> <i class="k">self</i>, session_token: &amp;str) {
+        <i class="k">self</i>.token_to_user.<i class="f">remove</i>(session_token);
+    }
+}</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test --bin auth</code></figcaption><pre tabindex="0">test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<h2 id="4-the-auth-service">4. The auth service</h2>
+<p><code>tonic-build</code> turned the <code>service Auth</code> block into a Rust trait, also named <code>Auth</code>, with one async method per <code>rpc</code>. Your job is to implement it.</p>
+<h3 id="red-3">Red</h3>
+<figure class="code"><figcaption><b>src/auth-service/auth.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> std::sync::<i class="t">Mutex</i>;
+
+<i class="k">use</i> tonic::{<i class="t">Request</i>, <i class="t">Response</i>, <i class="t">Status</i>};
+
+<i class="k">use</i> <i class="k">crate</i>::{sessions::<i class="t">Sessions</i>, users::<i class="t">Users</i>};
+<i class="k">use</i> authentication::{auth_server::<i class="t">Auth</i>, *};
+
+<i class="k">pub</i> <i class="k">mod</i> authentication {
+    tonic::<i class="m">include_proto!</i>(<i class="s">&quot;authentication&quot;</i>);
+}
+
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">AuthService</i> {
+    users: <i class="t">Box</i>&lt;<i class="t">Mutex</i>&lt;<i class="k">dyn</i> <i class="t">Users</i> + <i class="t">Send</i>&gt;&gt;,
+    sessions: <i class="t">Box</i>&lt;<i class="t">Mutex</i>&lt;<i class="k">dyn</i> <i class="t">Sessions</i> + <i class="t">Send</i>&gt;&gt;,
+}
+
+<i class="k">impl</i> <i class="t">AuthService</i> {
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">new</i>(
+        users: <i class="t">Box</i>&lt;<i class="t">Mutex</i>&lt;<i class="k">dyn</i> <i class="t">Users</i> + <i class="t">Send</i>&gt;&gt;,
+        sessions: <i class="t">Box</i>&lt;<i class="t">Mutex</i>&lt;<i class="k">dyn</i> <i class="t">Sessions</i> + <i class="t">Send</i>&gt;&gt;,
+    ) -&gt; <i class="k">Self</i> {
+        <i class="k">Self</i> { users, sessions }
+    }
+}
+
+<i class="a">#[tonic::async_trait]</i>
+<i class="k">impl</i> <i class="t">Auth</i> <i class="k">for</i> <i class="t">AuthService</i> {
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">sign_up</i>(
+        &amp;<i class="k">self</i>,
+        request: <i class="t">Request</i>&lt;<i class="t">SignUpRequest</i>&gt;,
+    ) -&gt; <i class="t">Result</i>&lt;<i class="t">Response</i>&lt;<i class="t">SignUpResponse</i>&gt;, <i class="t">Status</i>&gt; {
+        <i class="m">todo!</i>()
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">sign_in</i>(
+        &amp;<i class="k">self</i>,
+        request: <i class="t">Request</i>&lt;<i class="t">SignInRequest</i>&gt;,
+    ) -&gt; <i class="t">Result</i>&lt;<i class="t">Response</i>&lt;<i class="t">SignInResponse</i>&gt;, <i class="t">Status</i>&gt; {
+        <i class="m">todo!</i>()
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">sign_out</i>(
+        &amp;<i class="k">self</i>,
+        request: <i class="t">Request</i>&lt;<i class="t">SignOutRequest</i>&gt;,
+    ) -&gt; <i class="t">Result</i>&lt;<i class="t">Response</i>&lt;<i class="t">SignOutResponse</i>&gt;, <i class="t">Status</i>&gt; {
+        <i class="m">todo!</i>()
+    }
+}
+
+<i class="a">#[cfg(test)]</i>
+<i class="k">mod</i> tests {
+    <i class="k">use</i> <i class="k">super</i>::*;
+    <i class="k">use</i> <i class="k">crate</i>::{sessions::<i class="t">SessionsImpl</i>, users::<i class="t">UsersImpl</i>};
+
+    <i class="k">fn</i> <i class="f">service</i>() -&gt; <i class="t">AuthService</i> {
+        <i class="t">AuthService</i>::<i class="f">new</i>(
+            <i class="t">Box</i>::<i class="f">new</i>(<i class="t">Mutex</i>::<i class="f">new</i>(<i class="t">UsersImpl</i>::<i class="f">default</i>())),
+            <i class="t">Box</i>::<i class="f">new</i>(<i class="t">Mutex</i>::<i class="f">new</i>(<i class="t">SessionsImpl</i>::<i class="f">default</i>())),
+        )
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">sign_up</i>(service: &amp;<i class="t">AuthService</i>, username: &amp;str, password: &amp;str) -&gt; <i class="t">StatusCode</i> {
+        <i class="k">let</i> request = <i class="t">SignUpRequest</i> { username: username.<i class="f">to_owned</i>(), password: password.<i class="f">to_owned</i>() };
+        service.<i class="f">sign_up</i>(<i class="t">Request</i>::<i class="f">new</i>(request)).<i class="k">await</i>.<i class="f">unwrap</i>().<i class="f">into_inner</i>().<i class="f">status_code</i>()
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">sign_in</i>(service: &amp;<i class="t">AuthService</i>, username: &amp;str, password: &amp;str) -&gt; <i class="t">SignInResponse</i> {
+        <i class="k">let</i> request = <i class="t">SignInRequest</i> { username: username.<i class="f">to_owned</i>(), password: password.<i class="f">to_owned</i>() };
+        service.<i class="f">sign_in</i>(<i class="t">Request</i>::<i class="f">new</i>(request)).<i class="k">await</i>.<i class="f">unwrap</i>().<i class="f">into_inner</i>()
+    }
+
+    <i class="k">fn</i> <i class="f">user_of</i>(service: &amp;<i class="t">AuthService</i>, token: &amp;str) -&gt; <i class="t">Option</i>&lt;<i class="t">String</i>&gt; {
+        service.sessions.<i class="f">lock</i>().<i class="f">unwrap</i>().<i class="f">get_user</i>(token)
+    }
+
+    <i class="a">#[tokio::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">sign_up_should_fail_for_a_taken_username</i>() {
+        <i class="k">let</i> service = <i class="f">service</i>();
+        <i class="m">assert_eq!</i>(<i class="f">sign_up</i>(&amp;service, <i class="s">&quot;alice&quot;</i>, <i class="s">&quot;secret&quot;</i>).<i class="k">await</i>, <i class="t">StatusCode</i>::<i class="t">Success</i>);
+        <i class="m">assert_eq!</i>(<i class="f">sign_up</i>(&amp;service, <i class="s">&quot;alice&quot;</i>, <i class="s">&quot;other&quot;</i>).<i class="k">await</i>, <i class="t">StatusCode</i>::<i class="t">Failure</i>);
+    }
+
+    <i class="a">#[tokio::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">sign_in_should_fail_the_same_way_for_any_bad_credentials</i>() {
+        <i class="k">let</i> service = <i class="f">service</i>();
+        <i class="f">sign_up</i>(&amp;service, <i class="s">&quot;alice&quot;</i>, <i class="s">&quot;secret&quot;</i>).<i class="k">await</i>;
+
+        <i class="k">let</i> wrong_password = <i class="f">sign_in</i>(&amp;service, <i class="s">&quot;alice&quot;</i>, <i class="s">&quot;wrong&quot;</i>).<i class="k">await</i>;
+        <i class="k">let</i> unknown_user = <i class="f">sign_in</i>(&amp;service, <i class="s">&quot;bob&quot;</i>, <i class="s">&quot;secret&quot;</i>).<i class="k">await</i>;
+
+        <i class="m">assert_eq!</i>(wrong_password.<i class="f">status_code</i>(), <i class="t">StatusCode</i>::<i class="t">Failure</i>);
+        <i class="m">assert_eq!</i>(wrong_password.session_token, <i class="s">&quot;&quot;</i>);
+        <i class="m">assert_eq!</i>(wrong_password, unknown_user);
+    }
+
+    <i class="a">#[tokio::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">sign_in_should_open_a_session</i>() {
+        <i class="k">let</i> service = <i class="f">service</i>();
+        <i class="f">sign_up</i>(&amp;service, <i class="s">&quot;alice&quot;</i>, <i class="s">&quot;secret&quot;</i>).<i class="k">await</i>;
+
+        <i class="k">let</i> reply = <i class="f">sign_in</i>(&amp;service, <i class="s">&quot;alice&quot;</i>, <i class="s">&quot;secret&quot;</i>).<i class="k">await</i>;
+
+        <i class="m">assert_eq!</i>(reply.<i class="f">status_code</i>(), <i class="t">StatusCode</i>::<i class="t">Success</i>);
+        <i class="m">assert_eq!</i>(<i class="f">user_of</i>(&amp;service, &amp;reply.session_token), <i class="t">Some</i>(reply.user_uuid));
+    }
+
+    <i class="a">#[tokio::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">sign_out_should_end_the_session</i>() {
+        <i class="k">let</i> service = <i class="f">service</i>();
+        <i class="f">sign_up</i>(&amp;service, <i class="s">&quot;alice&quot;</i>, <i class="s">&quot;secret&quot;</i>).<i class="k">await</i>;
+        <i class="k">let</i> session_token = <i class="f">sign_in</i>(&amp;service, <i class="s">&quot;alice&quot;</i>, <i class="s">&quot;secret&quot;</i>).<i class="k">await</i>.session_token;
+
+        <i class="k">let</i> request = <i class="t">Request</i>::<i class="f">new</i>(<i class="t">SignOutRequest</i> { session_token: session_token.<i class="f">clone</i>() });
+        <i class="k">let</i> reply = service.<i class="f">sign_out</i>(request).<i class="k">await</i>.<i class="f">unwrap</i>().<i class="f">into_inner</i>();
+
+        <i class="m">assert_eq!</i>(reply.<i class="f">status_code</i>(), <i class="t">StatusCode</i>::<i class="t">Success</i>);
+        <i class="m">assert_eq!</i>(<i class="f">user_of</i>(&amp;service, &amp;session_token), <i class="t">None</i>);
+    }
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/auth-service/main.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">mod</i> auth;
+<i class="k">mod</i> sessions;
+<i class="k">mod</i> users;
+
+<i class="k">fn</i> <i class="f">main</i>() {}</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test --bin auth auth::tests</code></figcaption><pre tabindex="0">test auth::tests::sign_up_should_fail_for_a_taken_username ... FAILED
+test auth::tests::sign_in_should_open_a_session ... FAILED
+test auth::tests::sign_in_should_fail_the_same_way_for_any_bad_credentials ... FAILED
+test auth::tests::sign_out_should_end_the_session ... FAILED
+  not yet implemented
+  not yet implemented
+  not yet implemented
+test result: FAILED. 0 passed; 4 failed; 0 ignored; 0 measured; 7 filtered out</pre></figure>
+<p>The second test protects against <strong>user enumeration</strong>. If "wrong password" and "unknown user" gave different replies, an attacker could find out who has an account.</p>
+<aside class="theory"><p class="lab">Theory</p><p class="ttl">Why the <code>Mutex</code>?</p><p>Tonic handles many requests at once and shares one <code>AuthService</code> between them, so every method takes <code>&amp;self</code>. Changing data through <code>&amp;self</code> needs interior mutability. In the CLI tutorial that was <code>RefCell</code>. Across threads it is <code>Mutex</code>, which lets in one thread at a time. The compiler enforces this: try <code>RefCell</code> here and you get "cannot be shared between threads safely".</p></aside>
+<h3 id="green-3">Green</h3>
+<figure class="code"><figcaption><b>src/auth-service/auth.rs</b><span>replace <code>impl Auth for AuthService</code></span></figcaption><pre tabindex="0"><code><i class="k">impl</i> <i class="t">Auth</i> <i class="k">for</i> <i class="t">AuthService</i> {
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">sign_up</i>(
+        &amp;<i class="k">self</i>,
+        request: <i class="t">Request</i>&lt;<i class="t">SignUpRequest</i>&gt;,
+    ) -&gt; <i class="t">Result</i>&lt;<i class="t">Response</i>&lt;<i class="t">SignUpResponse</i>&gt;, <i class="t">Status</i>&gt; {
+        <i class="k">let</i> <i class="t">SignUpRequest</i> { username, password } = request.<i class="f">into_inner</i>();
+
+        <i class="k">let</i> created = <i class="k">self</i>
+            .users
+            .<i class="f">lock</i>()
+            .<i class="f">expect</i>(<i class="s">&quot;lock should not be poisoned&quot;</i>)
+            .<i class="f">create_user</i>(username, password);
+
+        <i class="k">let</i> status = <i class="k">if</i> created.<i class="f">is_ok</i>() { <i class="t">StatusCode</i>::<i class="t">Success</i> } <i class="k">else</i> { <i class="t">StatusCode</i>::<i class="t">Failure</i> };
+        <i class="t">Ok</i>(<i class="t">Response</i>::<i class="f">new</i>(<i class="t">SignUpResponse</i> { status_code: status.<i class="f">into</i>() }))
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">sign_in</i>(
+        &amp;<i class="k">self</i>,
+        request: <i class="t">Request</i>&lt;<i class="t">SignInRequest</i>&gt;,
+    ) -&gt; <i class="t">Result</i>&lt;<i class="t">Response</i>&lt;<i class="t">SignInResponse</i>&gt;, <i class="t">Status</i>&gt; {
+        <i class="k">let</i> <i class="t">SignInRequest</i> { username, password } = request.<i class="f">into_inner</i>();
+
+        <i class="k">let</i> user_uuid = <i class="k">self</i>
+            .users
+            .<i class="f">lock</i>()
+            .<i class="f">expect</i>(<i class="s">&quot;lock should not be poisoned&quot;</i>)
+            .<i class="f">get_user_uuid</i>(username, password);
+
+        <i class="k">let</i> <i class="t">Some</i>(user_uuid) = user_uuid <i class="k">else</i> {
+            <i class="k">return</i> <i class="t">Ok</i>(<i class="t">Response</i>::<i class="f">new</i>(<i class="t">SignInResponse</i> {
+                status_code: <i class="t">StatusCode</i>::<i class="t">Failure</i>.<i class="f">into</i>(),
+                ..<i class="t">Default</i>::<i class="f">default</i>()
+            }));
+        };
+
+        <i class="k">let</i> session_token = <i class="k">self</i>
+            .sessions
+            .<i class="f">lock</i>()
+            .<i class="f">expect</i>(<i class="s">&quot;lock should not be poisoned&quot;</i>)
+            .<i class="f">create_session</i>(&amp;user_uuid);
+
+        <i class="t">Ok</i>(<i class="t">Response</i>::<i class="f">new</i>(<i class="t">SignInResponse</i> {
+            status_code: <i class="t">StatusCode</i>::<i class="t">Success</i>.<i class="f">into</i>(),
+            user_uuid,
+            session_token,
+        }))
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">sign_out</i>(
+        &amp;<i class="k">self</i>,
+        request: <i class="t">Request</i>&lt;<i class="t">SignOutRequest</i>&gt;,
+    ) -&gt; <i class="t">Result</i>&lt;<i class="t">Response</i>&lt;<i class="t">SignOutResponse</i>&gt;, <i class="t">Status</i>&gt; {
+        <i class="k">self</i>.sessions
+            .<i class="f">lock</i>()
+            .<i class="f">expect</i>(<i class="s">&quot;lock should not be poisoned&quot;</i>)
+            .<i class="f">delete_session</i>(&amp;request.<i class="f">into_inner</i>().session_token);
+
+        <i class="t">Ok</i>(<i class="t">Response</i>::<i class="f">new</i>(<i class="t">SignOutResponse</i> { status_code: <i class="t">StatusCode</i>::<i class="t">Success</i>.<i class="f">into</i>() }))
+    }
+}</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test --bin auth</code></figcaption><pre tabindex="0">test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<ul><li><strong>Two kinds of failure.</strong> A wrong password is a normal outcome, so it is an <code>Ok</code> reply with <code>FAILURE</code> inside. <code>Err(Status)</code> is for trouble with the call itself. You will use it in part 10.</li><li><strong><code>let ... else</code></strong> unwraps the good case and must leave the function otherwise. The happy path stays free of nesting.</li><li><strong><code>.into()</code> on the status</strong>: Protocol Buffers send enums as plain integers, so the generated field is an <code>i32</code>. The generated <code>status_code()</code> method converts it back.</li><li><strong>Short locks.</strong> The guard from <code>lock()</code> is dropped at the end of its statement. A lock is <em>poisoned</em> when a thread panicked while holding it.</li></ul>
+<aside class="differs"><p class="lab">Differs from the original solution</p><p class="ttl">No request logging</p><p>The original prints every request with <code>println!(&quot;{:?}&quot;, request)</code>. That writes plain-text passwords to the log, undoing the work of part 2.</p></aside>
+<h2 id="5-start-the-server">5. Start the server</h2>
+<h3 id="red-call-it-through-the-generated-client">Red: call it through the generated client</h3>
+<p>So far the tests called Rust methods directly. This one goes through the generated client and server, including encoding and routing. A generated server is a Tower service, so the client can wrap it with no network between them.</p>
+<figure class="code"><figcaption><b>src/auth-service/auth.rs</b><span>add at the end of <code>mod tests</code></span></figcaption><pre tabindex="0"><code>    <i class="a">#[tokio::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">should_work_through_the_generated_client</i>() {
+        <i class="k">let</i> <i class="k">mut</i> client = auth_client::<i class="t">AuthClient</i>::<i class="f">new</i>(<i class="f">server</i>(<i class="f">service</i>()));
+        <i class="k">let</i> (username, password) = (<i class="s">&quot;alice&quot;</i>.<i class="f">to_owned</i>(), <i class="s">&quot;secret&quot;</i>.<i class="f">to_owned</i>());
+
+        <i class="k">let</i> request = <i class="t">SignUpRequest</i> { username: username.<i class="f">clone</i>(), password: password.<i class="f">clone</i>() };
+        client.<i class="f">sign_up</i>(request).<i class="k">await</i>.<i class="f">unwrap</i>();
+        <i class="k">let</i> reply = client.<i class="f">sign_in</i>(<i class="t">SignInRequest</i> { username, password }).<i class="k">await</i>.<i class="f">unwrap</i>();
+
+        <i class="m">assert_eq!</i>(reply.<i class="f">into_inner</i>().<i class="f">status_code</i>(), <i class="t">StatusCode</i>::<i class="t">Success</i>);
+    }</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test --bin auth generated_client</code></figcaption><pre tabindex="0">error[E0425]: cannot find function `server` in this scope
+error: could not compile `auth-microservices` (bin &quot;auth&quot; test) due to 1 previous error</pre></figure>
+<h3 id="green-4">Green</h3>
+<figure class="code"><figcaption><b>src/auth-service/auth.rs</b><span>replace <code>pub struct AuthService</code></span></figcaption><pre tabindex="0"><code><i class="c">/// Wraps the service in the generated code that speaks gRPC.</i>
+<i class="k">pub</i> <i class="k">fn</i> <i class="f">server</i>(service: <i class="t">AuthService</i>) -&gt; <i class="t">AuthServer</i>&lt;<i class="t">AuthService</i>&gt; {
+    <i class="t">AuthServer</i>::<i class="f">new</i>(service)
+}
+
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">AuthService</i> {
+    users: <i class="t">Box</i>&lt;<i class="t">Mutex</i>&lt;<i class="k">dyn</i> <i class="t">Users</i> + <i class="t">Send</i>&gt;&gt;,
+    sessions: <i class="t">Box</i>&lt;<i class="t">Mutex</i>&lt;<i class="k">dyn</i> <i class="t">Sessions</i> + <i class="t">Send</i>&gt;&gt;,
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/auth-service/auth.rs</b><span>replace the line <code>use authentication::{auth_server::Auth, *};</code></span></figcaption><pre tabindex="0"><code><i class="k">use</i> authentication::{
+    auth_server::{<i class="t">Auth</i>, <i class="t">AuthServer</i>},
+    *,
+};</code></pre></figure>
+<figure class="code"><figcaption><b>src/auth-service/main.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> std::sync::<i class="t">Mutex</i>;
+
+<i class="k">mod</i> auth;
+<i class="k">mod</i> sessions;
+<i class="k">mod</i> users;
+
+<i class="k">use</i> auth::{server, <i class="t">AuthService</i>};
+<i class="k">use</i> sessions::<i class="t">SessionsImpl</i>;
+<i class="k">use</i> users::<i class="t">UsersImpl</i>;
+
+<i class="a">#[tokio::main]</i>
+<i class="k">async</i> <i class="k">fn</i> <i class="f">main</i>() -&gt; <i class="t">Result</i>&lt;(), <i class="t">Box</i>&lt;<i class="k">dyn</i> std::error::<i class="t">Error</i>&gt;&gt; {
+    <i class="k">let</i> auth_service = <i class="t">AuthService</i>::<i class="f">new</i>(
+        <i class="t">Box</i>::<i class="f">new</i>(<i class="t">Mutex</i>::<i class="f">new</i>(<i class="t">UsersImpl</i>::<i class="f">default</i>())),
+        <i class="t">Box</i>::<i class="f">new</i>(<i class="t">Mutex</i>::<i class="f">new</i>(<i class="t">SessionsImpl</i>::<i class="f">default</i>())),
+    );
+
+    <i class="m">println!</i>(<i class="s">&quot;auth service listening on port 50051&quot;</i>);
+    tonic::transport::<i class="t">Server</i>::<i class="f">builder</i>()
+        .<i class="f">add_service</i>(<i class="f">server</i>(auth_service))
+        .<i class="f">serve</i>(<i class="s">&quot;[::]:50051&quot;</i>.<i class="f">parse</i>()?)
+        .<i class="k">await</i>?;
+
+    <i class="t">Ok</i>(())
+}</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test --bin auth</code></figcaption><pre tabindex="0">test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<p><code>[::]</code> means "every network interface". That is needed later in a container, where <code>localhost</code> would only be reachable from inside.</p>
+<h2 id="6-the-health-checker">6. The health checker</h2>
+<p>A health check should do what a real user does: sign up, sign in, sign out. If any step fails, the service is unhealthy even though its process is running.</p>
+<h3 id="red-a-healthy-service-and-two-sick-ones">Red: a healthy service and two sick ones</h3>
+<p>The test needs an auth service that misbehaves on command. The generated <code>Auth</code> trait makes a fake easy. This time run it on a real local port. Port <code>0</code> asks the operating system for any free one, so parallel tests don't collide.</p>
+<figure class="code"><figcaption><b>src/health-check-service/main.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> std::error::<i class="t">Error</i>;
+
+<i class="k">use</i> authentication::{auth_client::<i class="t">AuthClient</i>, *};
+<i class="k">use</i> tonic::transport::<i class="t">Channel</i>;
+
+<i class="k">pub</i> <i class="k">mod</i> authentication {
+    tonic::<i class="m">include_proto!</i>(<i class="s">&quot;authentication&quot;</i>);
+}
+
+<i class="c">/// Walks through the whole life of a session, like a real user would.</i>
+<i class="k">async</i> <i class="k">fn</i> <i class="f">check</i>(client: &amp;<i class="k">mut</i> <i class="t">AuthClient</i>&lt;<i class="t">Channel</i>&gt;) -&gt; <i class="t">Result</i>&lt;(), <i class="t">Box</i>&lt;<i class="k">dyn</i> <i class="t">Error</i>&gt;&gt; {
+    <i class="m">todo!</i>()
+}
+
+<i class="k">fn</i> <i class="f">main</i>() {}
+
+<i class="a">#[cfg(test)]</i>
+<i class="k">mod</i> tests {
+    <i class="k">use</i> <i class="k">super</i>::*;
+    <i class="k">use</i> authentication::auth_server::{<i class="t">Auth</i>, <i class="t">AuthServer</i>};
+    <i class="k">use</i> tokio_stream::wrappers::<i class="t">TcpListenerStream</i>;
+    <i class="k">use</i> tonic::{<i class="t">Request</i>, <i class="t">Response</i>, <i class="t">Status</i>};
+
+    <i class="a">#[derive(Clone, Copy)]</i>
+    <i class="k">enum</i> <i class="t">Mode</i> {
+        <i class="t">Healthy</i>,
+        <i class="t">RejectsSignIn</i>,
+        <i class="t">Crashes</i>,
+    }
+
+    <i class="k">struct</i> <i class="t">FakeAuth</i>(<i class="t">Mode</i>);
+
+    <i class="a">#[tonic::async_trait]</i>
+    <i class="k">impl</i> <i class="t">Auth</i> <i class="k">for</i> <i class="t">FakeAuth</i> {
+        <i class="k">async</i> <i class="k">fn</i> <i class="f">sign_up</i>(
+            &amp;<i class="k">self</i>,
+            _: <i class="t">Request</i>&lt;<i class="t">SignUpRequest</i>&gt;,
+        ) -&gt; <i class="t">Result</i>&lt;<i class="t">Response</i>&lt;<i class="t">SignUpResponse</i>&gt;, <i class="t">Status</i>&gt; {
+            <i class="k">match</i> <i class="k">self</i>.<i class="n">0</i> {
+                <i class="t">Mode</i>::<i class="t">Crashes</i> =&gt; <i class="t">Err</i>(<i class="t">Status</i>::<i class="f">internal</i>(<i class="s">&quot;boom&quot;</i>)),
+                _ =&gt; <i class="t">Ok</i>(<i class="t">Response</i>::<i class="f">new</i>(<i class="t">SignUpResponse</i> { status_code: <i class="t">StatusCode</i>::<i class="t">Success</i>.<i class="f">into</i>() })),
+            }
+        }
+
+        <i class="k">async</i> <i class="k">fn</i> <i class="f">sign_in</i>(
+            &amp;<i class="k">self</i>,
+            _: <i class="t">Request</i>&lt;<i class="t">SignInRequest</i>&gt;,
+        ) -&gt; <i class="t">Result</i>&lt;<i class="t">Response</i>&lt;<i class="t">SignInResponse</i>&gt;, <i class="t">Status</i>&gt; {
+            <i class="k">let</i> status = <i class="k">match</i> <i class="k">self</i>.<i class="n">0</i> {
+                <i class="t">Mode</i>::<i class="t">RejectsSignIn</i> =&gt; <i class="t">StatusCode</i>::<i class="t">Failure</i>,
+                _ =&gt; <i class="t">StatusCode</i>::<i class="t">Success</i>,
+            };
+            <i class="t">Ok</i>(<i class="t">Response</i>::<i class="f">new</i>(<i class="t">SignInResponse</i> { status_code: status.<i class="f">into</i>(), ..<i class="t">Default</i>::<i class="f">default</i>() }))
+        }
+
+        <i class="k">async</i> <i class="k">fn</i> <i class="f">sign_out</i>(
+            &amp;<i class="k">self</i>,
+            _: <i class="t">Request</i>&lt;<i class="t">SignOutRequest</i>&gt;,
+        ) -&gt; <i class="t">Result</i>&lt;<i class="t">Response</i>&lt;<i class="t">SignOutResponse</i>&gt;, <i class="t">Status</i>&gt; {
+            <i class="t">Ok</i>(<i class="t">Response</i>::<i class="f">new</i>(<i class="t">SignOutResponse</i> { status_code: <i class="t">StatusCode</i>::<i class="t">Success</i>.<i class="f">into</i>() }))
+        }
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">client_for</i>(mode: <i class="t">Mode</i>) -&gt; <i class="t">AuthClient</i>&lt;<i class="t">Channel</i>&gt; {
+        <i class="k">let</i> listener = tokio::net::<i class="t">TcpListener</i>::<i class="f">bind</i>(<i class="s">&quot;127.0.0.1:0&quot;</i>).<i class="k">await</i>.<i class="f">unwrap</i>();
+        <i class="k">let</i> address = listener.<i class="f">local_addr</i>().<i class="f">unwrap</i>();
+        tokio::<i class="f">spawn</i>(
+            tonic::transport::<i class="t">Server</i>::<i class="f">builder</i>()
+                .<i class="f">add_service</i>(<i class="t">AuthServer</i>::<i class="f">new</i>(<i class="t">FakeAuth</i>(mode)))
+                .<i class="f">serve_with_incoming</i>(<i class="t">TcpListenerStream</i>::<i class="f">new</i>(listener)),
+        );
+        <i class="t">AuthClient</i>::<i class="f">connect</i>(<i class="m">format!</i>(<i class="s">&quot;http://{address}&quot;</i>)).<i class="k">await</i>.<i class="f">unwrap</i>()
+    }
+
+    <i class="a">#[tokio::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">healthy_service_should_pass</i>() {
+        <i class="m">assert!</i>(<i class="f">check</i>(&amp;<i class="k">mut</i> <i class="f">client_for</i>(<i class="t">Mode</i>::<i class="t">Healthy</i>).<i class="k">await</i>).<i class="k">await</i>.<i class="f">is_ok</i>());
+    }
+
+    <i class="a">#[tokio::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">failed_step_should_be_named</i>() {
+        <i class="k">let</i> error = <i class="f">check</i>(&amp;<i class="k">mut</i> <i class="f">client_for</i>(<i class="t">Mode</i>::<i class="t">RejectsSignIn</i>).<i class="k">await</i>).<i class="k">await</i>.<i class="f">unwrap_err</i>();
+        <i class="m">assert_eq!</i>(error.<i class="f">to_string</i>(), <i class="s">&quot;sign in returned Failure&quot;</i>);
+    }
+
+    <i class="a">#[tokio::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">crashed_call_should_be_an_error</i>() {
+        <i class="k">let</i> error = <i class="f">check</i>(&amp;<i class="k">mut</i> <i class="f">client_for</i>(<i class="t">Mode</i>::<i class="t">Crashes</i>).<i class="k">await</i>).<i class="k">await</i>.<i class="f">unwrap_err</i>();
+        <i class="m">assert!</i>(error.<i class="f">to_string</i>().<i class="f">contains</i>(<i class="s">&quot;boom&quot;</i>), <i class="s">&quot;{error}&quot;</i>);
+    }
+}</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test --bin health-check</code></figcaption><pre tabindex="0">test tests::crashed_call_should_be_an_error ... FAILED
+test tests::healthy_service_should_pass ... FAILED
+test tests::failed_step_should_be_named ... FAILED
+  not yet implemented
+  not yet implemented
+  not yet implemented
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<h3 id="green-5">Green</h3>
+<figure class="code"><figcaption><b>src/health-check-service/main.rs</b><span>replace <code>async fn check</code></span></figcaption><pre tabindex="0"><code><i class="k">async</i> <i class="k">fn</i> <i class="f">check</i>(client: &amp;<i class="k">mut</i> <i class="t">AuthClient</i>&lt;<i class="t">Channel</i>&gt;) -&gt; <i class="t">Result</i>&lt;(), <i class="t">Box</i>&lt;<i class="k">dyn</i> <i class="t">Error</i>&gt;&gt; {
+    <i class="k">let</i> username = <i class="t">Uuid</i>::<i class="f">new_v4</i>().<i class="f">to_string</i>();
+    <i class="k">let</i> password = <i class="t">Uuid</i>::<i class="f">new_v4</i>().<i class="f">to_string</i>();
+
+    <i class="k">let</i> request = <i class="t">SignUpRequest</i> { username: username.<i class="f">clone</i>(), password: password.<i class="f">clone</i>() };
+    <i class="k">let</i> reply = client.<i class="f">sign_up</i>(request).<i class="k">await</i>?.<i class="f">into_inner</i>();
+    <i class="f">expect_success</i>(<i class="s">&quot;sign up&quot;</i>, reply.<i class="f">status_code</i>())?;
+
+    <i class="k">let</i> reply = client.<i class="f">sign_in</i>(<i class="t">SignInRequest</i> { username, password }).<i class="k">await</i>?.<i class="f">into_inner</i>();
+    <i class="f">expect_success</i>(<i class="s">&quot;sign in&quot;</i>, reply.<i class="f">status_code</i>())?;
+
+    <i class="k">let</i> request = <i class="t">SignOutRequest</i> { session_token: reply.session_token };
+    <i class="k">let</i> reply = client.<i class="f">sign_out</i>(request).<i class="k">await</i>?.<i class="f">into_inner</i>();
+    <i class="f">expect_success</i>(<i class="s">&quot;sign out&quot;</i>, reply.<i class="f">status_code</i>())
+}
+
+<i class="k">fn</i> <i class="f">expect_success</i>(step: &amp;str, status: <i class="t">StatusCode</i>) -&gt; <i class="t">Result</i>&lt;(), <i class="t">Box</i>&lt;<i class="k">dyn</i> <i class="t">Error</i>&gt;&gt; {
+    <i class="k">match</i> status {
+        <i class="t">StatusCode</i>::<i class="t">Success</i> =&gt; <i class="t">Ok</i>(()),
+        other =&gt; <i class="t">Err</i>(<i class="m">format!</i>(<i class="s">&quot;{step} returned {other:?}&quot;</i>).<i class="f">into</i>()),
+    }
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/health-check-service/main.rs</b><span>replace <code>fn main() {}</code></span></figcaption><pre tabindex="0"><code><i class="a">#[tokio::main]</i>
+<i class="k">async</i> <i class="k">fn</i> <i class="f">main</i>() -&gt; <i class="t">Result</i>&lt;(), <i class="t">Box</i>&lt;<i class="k">dyn</i> <i class="t">Error</i>&gt;&gt; {
+    <i class="k">let</i> host = env::<i class="f">var</i>(<i class="s">&quot;AUTH_SERVICE_HOST_NAME&quot;</i>).<i class="f">unwrap_or</i>(<i class="s">&quot;[::1]&quot;</i>.<i class="f">to_owned</i>());
+    <i class="k">let</i> channel = <i class="t">Endpoint</i>::<i class="f">from_shared</i>(<i class="m">format!</i>(<i class="s">&quot;http://{host}:50051&quot;</i>))?
+        .<i class="f">timeout</i>(<i class="t">Duration</i>::<i class="f">from_secs</i>(<i class="n">5</i>))
+        .<i class="f">connect_lazy</i>();
+    <i class="k">let</i> <i class="k">mut</i> client = <i class="t">AuthClient</i>::<i class="f">new</i>(channel);
+
+    <i class="k">loop</i> {
+        <i class="k">match</i> <i class="f">check</i>(&amp;<i class="k">mut</i> client).<i class="k">await</i> {
+            <i class="t">Ok</i>(()) =&gt; <i class="m">println!</i>(<i class="s">&quot;HEALTHY&quot;</i>),
+            <i class="t">Err</i>(error) =&gt; <i class="m">println!</i>(<i class="s">&quot;UNHEALTHY: {error}&quot;</i>),
+        }
+        <i class="f">sleep</i>(<i class="t">Duration</i>::<i class="f">from_secs</i>(<i class="n">3</i>)).<i class="k">await</i>;
+    }
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/health-check-service/main.rs</b><span>replace the line <code>use std::error::Error;</code></span></figcaption><pre tabindex="0"><code><i class="k">use</i> std::{env, error::<i class="t">Error</i>};</code></pre></figure>
+<figure class="code"><figcaption><b>src/health-check-service/main.rs</b><span>replace the line <code>use tonic::transport::Channel;</code></span></figcaption><pre tabindex="0"><code><i class="k">use</i> tokio::time::{sleep, <i class="t">Duration</i>};
+<i class="k">use</i> tonic::transport::{<i class="t">Channel</i>, <i class="t">Endpoint</i>};
+<i class="k">use</i> uuid::<i class="t">Uuid</i>;</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test --bin health-check</code></figcaption><pre tabindex="0">test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<aside class="differs"><p class="lab">Differs from the original solution</p><p class="ttl">A monitor that survives what it monitors</p><p>The original uses <code>?</code> inside its loop, so the health checker exits on the first failed call, exactly when you need it. Here a failure is reported and the loop goes on. <code>connect_lazy</code> connects on first use and reconnects later, so the two services can start in any order.</p></aside>
+<aside class="warn"><p class="lab">Watch out</p><p class="ttl">Each check leaves a user behind</p><p>There is no "delete user" call in the contract, so every check adds one user for good. In production you would reuse one test account or extend the contract.</p></aside>
+<h2 id="7-the-command-line-client">7. The command-line client</h2>
+<h3 id="red-test-the-arguments">Red: test the arguments</h3>
+<p>Making the calls is already covered. What's new is the command line, and <code>clap</code> can parse from a list, so no process has to start.</p>
+<figure class="code"><figcaption><b>src/client/main.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> clap::{<i class="t">Parser</i>, <i class="t">Subcommand</i>};
+
+<i class="a">#[derive(Parser)]</i>
+<i class="a">#[command(version, about = &quot;Talk to the auth service&quot;)]</i>
+<i class="k">struct</i> <i class="t">Cli</i> {
+}
+
+<i class="k">fn</i> <i class="f">main</i>() {}
+
+<i class="a">#[cfg(test)]</i>
+<i class="k">mod</i> tests {
+    <i class="k">use</i> <i class="k">super</i>::*;
+
+    <i class="k">fn</i> <i class="f">parse</i>(args: &amp;str) -&gt; <i class="t">Result</i>&lt;<i class="t">Command</i>, clap::<i class="t">Error</i>&gt; {
+        <i class="t">Cli</i>::<i class="f">try_parse_from</i>(args.<i class="f">split</i>(<i class="s">&#x27; &#x27;</i>)).<i class="f">map</i>(|cli| cli.command)
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">should_accept_long_and_short_options</i>() {
+        <i class="k">let</i> expected = <i class="t">Command</i>::<i class="t">SignIn</i> { username: <i class="s">&quot;alice&quot;</i>.<i class="f">to_owned</i>(), password: <i class="s">&quot;pw&quot;</i>.<i class="f">to_owned</i>() };
+        <i class="m">assert_eq!</i>(<i class="f">parse</i>(<i class="s">&quot;client sign-in --username alice --password pw&quot;</i>).<i class="f">unwrap</i>(), expected);
+        <i class="m">assert_eq!</i>(<i class="f">parse</i>(<i class="s">&quot;client sign-in -u alice -p pw&quot;</i>).<i class="f">unwrap</i>(), expected);
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">should_know_every_command</i>() {
+        <i class="m">assert!</i>(<i class="m">matches!</i>(<i class="f">parse</i>(<i class="s">&quot;client sign-up -u a -p b&quot;</i>), <i class="t">Ok</i>(<i class="t">Command</i>::<i class="t">SignUp</i> { .. })));
+        <i class="m">assert!</i>(<i class="m">matches!</i>(<i class="f">parse</i>(<i class="s">&quot;client sign-out -s token&quot;</i>), <i class="t">Ok</i>(<i class="t">Command</i>::<i class="t">SignOut</i> { .. })));
+    }
+
+    <i class="a">#[test]</i>
+    <i class="k">fn</i> <i class="f">should_reject_incomplete_input</i>() {
+        <i class="m">assert!</i>(<i class="f">parse</i>(<i class="s">&quot;client&quot;</i>).<i class="f">is_err</i>());
+        <i class="m">assert!</i>(<i class="f">parse</i>(<i class="s">&quot;client sign-in -u alice&quot;</i>).<i class="f">is_err</i>());
+        <i class="m">assert!</i>(<i class="f">parse</i>(<i class="s">&quot;client dance&quot;</i>).<i class="f">is_err</i>());
+    }
+}</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test --bin client</code></figcaption><pre tabindex="0">error[E0425]: cannot find type `Command` in this scope
+error[E0433]: cannot find type `Command` in this scope
+error[E0609]: no field `command` on type `Cli`
+error: could not compile `auth-microservices` (bin &quot;client&quot; test) due to 5 previous errors; 1 warning emitted</pre></figure>
+<h3 id="green-6">Green</h3>
+<figure class="code"><figcaption><b>src/client/main.rs</b><span>replace <code>struct Cli</code></span></figcaption><pre tabindex="0"><code><i class="k">struct</i> <i class="t">Cli</i> {
+    <i class="a">#[command(subcommand)]</i>
+    command: <i class="t">Command</i>,
+}
+
+<i class="a">#[derive(Subcommand, Debug, PartialEq)]</i>
+<i class="k">enum</i> <i class="t">Command</i> {
+    <i class="c">/// Create an account</i>
+    <i class="t">SignUp</i> {
+        <i class="a">#[arg(short, long)]</i>
+        username: <i class="t">String</i>,
+        <i class="a">#[arg(short, long)]</i>
+        password: <i class="t">String</i>,
+    },
+    <i class="c">/// Open a session and print its token</i>
+    <i class="t">SignIn</i> {
+        <i class="a">#[arg(short, long)]</i>
+        username: <i class="t">String</i>,
+        <i class="a">#[arg(short, long)]</i>
+        password: <i class="t">String</i>,
+    },
+    <i class="c">/// End a session</i>
+    <i class="t">SignOut</i> {
+        <i class="a">#[arg(short, long)]</i>
+        session_token: <i class="t">String</i>,
+    },
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/client/main.rs</b><span>replace <code>fn main() {}</code></span></figcaption><pre tabindex="0"><code><i class="a">#[tokio::main]</i>
+<i class="k">async</i> <i class="k">fn</i> <i class="f">main</i>() -&gt; <i class="t">Result</i>&lt;(), <i class="t">Box</i>&lt;<i class="k">dyn</i> std::error::<i class="t">Error</i>&gt;&gt; {
+    <i class="k">let</i> cli = <i class="t">Cli</i>::<i class="f">parse</i>(); <i class="c">// before connecting, so --help works without a server</i>
+
+    <i class="k">let</i> ip = std::env::<i class="f">var</i>(<i class="s">&quot;AUTH_SERVICE_IP&quot;</i>).<i class="f">unwrap_or</i>(<i class="s">&quot;[::1]&quot;</i>.<i class="f">to_owned</i>());
+    <i class="k">let</i> <i class="k">mut</i> client = <i class="t">AuthClient</i>::<i class="f">connect</i>(<i class="m">format!</i>(<i class="s">&quot;http://{ip}:50051&quot;</i>)).<i class="k">await</i>?;
+
+    <i class="k">match</i> cli.command {
+        <i class="t">Command</i>::<i class="t">SignUp</i> { username, password } =&gt; {
+            <i class="k">let</i> reply = client.<i class="f">sign_up</i>(<i class="t">SignUpRequest</i> { username, password }).<i class="k">await</i>?;
+            <i class="m">println!</i>(<i class="s">&quot;{:?}&quot;</i>, reply.<i class="f">into_inner</i>());
+        }
+        <i class="t">Command</i>::<i class="t">SignIn</i> { username, password } =&gt; {
+            <i class="k">let</i> reply = client.<i class="f">sign_in</i>(<i class="t">SignInRequest</i> { username, password }).<i class="k">await</i>?;
+            <i class="m">println!</i>(<i class="s">&quot;{:?}&quot;</i>, reply.<i class="f">into_inner</i>());
+        }
+        <i class="t">Command</i>::<i class="t">SignOut</i> { session_token } =&gt; {
+            <i class="k">let</i> reply = client.<i class="f">sign_out</i>(<i class="t">SignOutRequest</i> { session_token }).<i class="k">await</i>?;
+            <i class="m">println!</i>(<i class="s">&quot;{:?}&quot;</i>, reply.<i class="f">into_inner</i>());
+        }
+    }
+
+    <i class="t">Ok</i>(())
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/client/main.rs</b><span>replace the line <code>use clap::{Parser, Subcommand};</code></span></figcaption><pre tabindex="0"><code><i class="k">use</i> authentication::{auth_client::<i class="t">AuthClient</i>, <i class="t">SignInRequest</i>, <i class="t">SignOutRequest</i>, <i class="t">SignUpRequest</i>};
+<i class="k">use</i> clap::{<i class="t">Parser</i>, <i class="t">Subcommand</i>};
+
+<i class="k">pub</i> <i class="k">mod</i> authentication {
+    tonic::<i class="m">include_proto!</i>(<i class="s">&quot;authentication&quot;</i>);
+}</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test --bin client</code></figcaption><pre tabindex="0">test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<p><code>#[derive(Subcommand)]</code> turns the enum into a command line. <code>SignIn</code> becomes <code>sign-in</code>, fields become options, and <code>///</code> comments become the help text. The enum <em>is</em> the specification.</p>
+<aside class="differs"><p class="lab">Differs from the original solution</p><p class="ttl">Help without a server</p><p>The original connects before it reads the arguments, so even <code>client help</code> fails while the server is down. Calling <code>Cli::parse()</code> first fixes that.</p></aside>
+<h2 id="8-run-everything">8. Run everything</h2>
+<figure class="code"><figcaption><span>Terminal: one window each</span></figcaption><pre tabindex="0"><code>cargo run --bin auth
+cargo run --bin health-check</code></pre></figure>
+<figure class="code"><figcaption><span>Terminal: a third window</span></figcaption><pre tabindex="0"><code>cargo run --bin client -- --help
+cargo run --bin client -- sign-up -u alice -p secret
+cargo run --bin client -- sign-in -u alice -p secret
+cargo run --bin client -- sign-out -s PASTE_THE_TOKEN</code></pre></figure>
+<p>A normal build still warns that <code>delete_user</code> and the <code>username</code> field are never used. The gRPC contract has no call that needs them yet.</p>
+<p>The lone <code>--</code> ends Cargo's own options. Everything after it goes to your program.</p>
+<aside class="try"><p class="lab">Try it</p><p class="ttl">Break it</p><p>Stop the auth service with Ctrl+C and watch the health checker report <code>UNHEALTHY</code>. Start it again and the checker recovers. Now sign in as alice: it fails, because all users lived in memory. Part 10 fixes this for sessions.</p></aside>
+<h2 id="9-containers-and-automatic-tests">9. Containers and automatic tests</h2>
+<aside class="warn"><p class="lab">Watch out</p><p class="ttl">This part was not run</p><p>The Rust code on this page was executed as shown. The Dockerfile, Compose and GitHub Actions files in this part, and the Compose change in part 10, were written but not run, because no Docker daemon was available.</p></aside>
+<h3 id="one-dockerfile-for-both-services">One Dockerfile for both services</h3>
+<p>A <strong>multi-stage build</strong> compiles in a large image and copies only the finished program into a small one.</p>
+<figure class="code"><figcaption><b>Dockerfile</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">FROM</i> rust:<i class="n">1</i>-alpine <i class="k">AS</i> builder
+<i class="k">RUN</i> apk add --no-cache musl-dev protoc protobuf-dev
+<i class="k">WORKDIR</i> /app
+<i class="k">COPY</i> . .
+<i class="k">RUN</i> cargo build --release --bin auth --bin health-check
+
+<i class="k">FROM</i> alpine:<i class="n">3</i> <i class="k">AS</i> auth
+<i class="k">COPY</i> --from=builder /app/target/release/auth /usr/local/bin/auth
+<i class="k">ENTRYPOINT</i> [<i class="s">&quot;/usr/local/bin/auth&quot;</i>]
+
+<i class="k">FROM</i> alpine:<i class="n">3</i> <i class="k">AS</i> health-check
+<i class="k">COPY</i> --from=builder /app/target/release/health-check /usr/local/bin/health-check
+<i class="k">ENTRYPOINT</i> [<i class="s">&quot;/usr/local/bin/health-check&quot;</i>]</code></pre></figure>
+<figure class="code"><figcaption><b>.dockerignore</b><span>write the whole file</span></figcaption><pre tabindex="0"><code>target
+.git</code></pre></figure>
+<figure class="code"><figcaption><b>docker-compose.yaml</b><span>write the whole file</span></figcaption><pre tabindex="0"><code>services:
+  auth:
+    build:
+      context: .
+      target: auth
+    restart: always
+    ports:
+      - <i class="s">&quot;50051:50051&quot;</i>
+  health-check:
+    build:
+      context: .
+      target: health-check
+    restart: always
+    environment:
+      AUTH_SERVICE_HOST_NAME: auth
+    depends_on:
+      - auth</code></pre></figure>
+<p>Compose gives each service a host name equal to its key, so the health checker reaches the other container at <code>auth:50051</code>. Start both with <code>docker compose up --build</code>.</p>
+<aside class="differs"><p class="lab">Differs from the original solution</p><p class="ttl">Newer base images</p><p>The original has two Dockerfiles pinned to Rust 1.68 and <code>debian:buster-slim</code>, which no longer gets updates. It also uses <code>cargo-chef</code> to cache compiled dependencies. That is worth adding back once build times annoy you.</p></aside>
+<h3 id="run-the-tests-on-every-push">Run the tests on every push</h3>
+<p><strong>Continuous integration</strong> builds and tests each change on a clean machine.</p>
+<figure class="code"><figcaption><b>.github/workflows/ci.yml</b><span>write the whole file</span></figcaption><pre tabindex="0"><code>name: CI
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update &amp;&amp; sudo apt-get install -y protobuf-compiler
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test</code></pre></figure>
+<p>GitHub only reads workflows from <code>.github/</code> at the <strong>root of a repository</strong>. This file starts working once the project has a repository of its own. The original workflow goes further and deploys to a server over SSH. If you copy that idea, use an SSH key instead of a root password.</p>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test --bin auth</code></figcaption><pre tabindex="0">test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<h2 id="10-keep-sessions-in-redis">10. Keep sessions in Redis</h2>
+<p>Sessions in memory have two problems. A restart signs everybody out, and you can't run two copies of <code>auth</code>, because each would only know its own sessions. <strong>Redis</strong>, a fast key-value server that all copies can share, solves both. It can also expire old sessions by itself.</p>
+<aside class="theory"><p class="lab">Theory</p><p class="ttl">A session store isn't a cache</p><p>In the first two tutorials Redis held <em>copies</em>. If it failed, the program read the original and carried on. Here Redis holds the <strong>only</strong> record of a session. If it is down, the service can't know who is signed in, and pretending otherwise would be a security hole. A cache should <strong>fail open</strong>: carry on without it. A session store must <strong>fail closed</strong>: refuse the request.</p></aside>
+<h3 id="refactor-make-the-trait-async-and-fallible">Refactor: make the trait async and fallible</h3>
+<p>A network call takes time and can fail, and the current trait allows neither. Change its shape first, with the behaviour and the tests staying the same. There is no red step in a refactor.</p>
+<figure class="code"><figcaption><b>src/auth-service/sessions.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> std::{collections::<i class="t">HashMap</i>, error::<i class="t">Error</i>, sync::<i class="t">Mutex</i>};
+
+<i class="k">use</i> uuid::<i class="t">Uuid</i>;
+
+<i class="k">pub</i> <i class="k">type</i> <i class="t">SessionResult</i>&lt;<i class="t">T</i>&gt; = <i class="t">Result</i>&lt;<i class="t">T</i>, <i class="t">Box</i>&lt;<i class="k">dyn</i> <i class="t">Error</i> + <i class="t">Send</i> + <i class="t">Sync</i>&gt;&gt;;
+
+<i class="a">#[tonic::async_trait]</i>
+<i class="k">pub</i> <i class="k">trait</i> <i class="t">Sessions</i>: <i class="t">Send</i> + <i class="t">Sync</i> {
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">create_session</i>(&amp;<i class="k">self</i>, user_uuid: &amp;str) -&gt; <i class="t">SessionResult</i>&lt;<i class="t">String</i>&gt;;
+    <i class="c">/// Which user does this token belong to? Other services would call this.</i>
+    <i class="a">#[allow(dead_code)]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">get_user</i>(&amp;<i class="k">self</i>, session_token: &amp;str) -&gt; <i class="t">SessionResult</i>&lt;<i class="t">Option</i>&lt;<i class="t">String</i>&gt;&gt;;
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">delete_session</i>(&amp;<i class="k">self</i>, session_token: &amp;str) -&gt; <i class="t">SessionResult</i>&lt;()&gt;;
+}
+
+<i class="c">/// Keeps sessions in memory. Used when no Redis is configured, and in tests.</i>
+<i class="a">#[derive(Default)]</i>
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">SessionsImpl</i> {
+    token_to_user: <i class="t">Mutex</i>&lt;<i class="t">HashMap</i>&lt;<i class="t">String</i>, <i class="t">String</i>&gt;&gt;,
+}
+
+<i class="a">#[tonic::async_trait]</i>
+<i class="k">impl</i> <i class="t">Sessions</i> <i class="k">for</i> <i class="t">SessionsImpl</i> {
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">create_session</i>(&amp;<i class="k">self</i>, user_uuid: &amp;str) -&gt; <i class="t">SessionResult</i>&lt;<i class="t">String</i>&gt; {
+        <i class="k">let</i> token = <i class="t">Uuid</i>::<i class="f">new_v4</i>().<i class="f">to_string</i>();
+        <i class="k">self</i>.token_to_user.<i class="f">lock</i>().<i class="f">unwrap</i>().<i class="f">insert</i>(token.<i class="f">clone</i>(), user_uuid.<i class="f">to_owned</i>());
+        <i class="t">Ok</i>(token)
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">get_user</i>(&amp;<i class="k">self</i>, session_token: &amp;str) -&gt; <i class="t">SessionResult</i>&lt;<i class="t">Option</i>&lt;<i class="t">String</i>&gt;&gt; {
+        <i class="t">Ok</i>(<i class="k">self</i>.token_to_user.<i class="f">lock</i>().<i class="f">unwrap</i>().<i class="f">get</i>(session_token).<i class="f">cloned</i>())
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">delete_session</i>(&amp;<i class="k">self</i>, session_token: &amp;str) -&gt; <i class="t">SessionResult</i>&lt;()&gt; {
+        <i class="k">self</i>.token_to_user.<i class="f">lock</i>().<i class="f">unwrap</i>().<i class="f">remove</i>(session_token);
+        <i class="t">Ok</i>(())
+    }
+}
+
+<i class="a">#[cfg(test)]</i>
+<i class="k">mod</i> tests {
+    <i class="k">use</i> <i class="k">super</i>::*;
+
+    <i class="c">/// Every implementation must pass the same tests.</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">check_contract</i>(sessions: <i class="k">impl</i> <i class="t">Sessions</i>) {
+        <i class="k">let</i> laptop = sessions.<i class="f">create_session</i>(<i class="s">&quot;alice-id&quot;</i>).<i class="k">await</i>.<i class="f">unwrap</i>();
+        <i class="k">let</i> phone = sessions.<i class="f">create_session</i>(<i class="s">&quot;alice-id&quot;</i>).<i class="k">await</i>.<i class="f">unwrap</i>();
+        <i class="m">assert_ne!</i>(laptop, phone);
+        <i class="m">assert_eq!</i>(sessions.<i class="f">get_user</i>(&amp;laptop).<i class="k">await</i>.<i class="f">unwrap</i>(), <i class="t">Some</i>(<i class="s">&quot;alice-id&quot;</i>.<i class="f">to_owned</i>()));
+
+        sessions.<i class="f">delete_session</i>(&amp;laptop).<i class="k">await</i>.<i class="f">unwrap</i>();
+
+        <i class="m">assert_eq!</i>(sessions.<i class="f">get_user</i>(&amp;laptop).<i class="k">await</i>.<i class="f">unwrap</i>(), <i class="t">None</i>);
+        <i class="m">assert_eq!</i>(sessions.<i class="f">get_user</i>(&amp;phone).<i class="k">await</i>.<i class="f">unwrap</i>(), <i class="t">Some</i>(<i class="s">&quot;alice-id&quot;</i>.<i class="f">to_owned</i>()));
+    }
+
+    <i class="a">#[tokio::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">memory_sessions_should_follow_the_contract</i>() {
+        <i class="f">check_contract</i>(<i class="t">SessionsImpl</i>::<i class="f">default</i>()).<i class="k">await</i>;
+    }
+}</code></pre></figure>
+<p>The lock moved <em>inside</em> the implementation. With the old <code>Box&lt;Mutex&lt;dyn Sessions&gt;&gt;</code>, you would hold a <code>std::sync::MutexGuard</code> across an <code>.await</code>. The compiler refuses that, because the guard isn't <code>Send</code>, and it is right: one slow Redis call would block every other request.</p>
+<p>Now adjust the service:</p>
+<figure class="code"><figcaption><b>src/auth-service/auth.rs</b><span>replace <code>pub struct AuthService</code></span></figcaption><pre tabindex="0"><code><i class="k">pub</i> <i class="k">struct</i> <i class="t">AuthService</i> {
+    users: <i class="t">Box</i>&lt;<i class="t">Mutex</i>&lt;<i class="k">dyn</i> <i class="t">Users</i> + <i class="t">Send</i>&gt;&gt;,
+    sessions: <i class="t">Box</i>&lt;<i class="k">dyn</i> <i class="t">Sessions</i>&gt;,
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/auth-service/auth.rs</b><span>replace <code>impl AuthService</code></span></figcaption><pre tabindex="0"><code><i class="k">impl</i> <i class="t">AuthService</i> {
+    <i class="k">pub</i> <i class="k">fn</i> <i class="f">new</i>(users: <i class="t">Box</i>&lt;<i class="t">Mutex</i>&lt;<i class="k">dyn</i> <i class="t">Users</i> + <i class="t">Send</i>&gt;&gt;, sessions: <i class="t">Box</i>&lt;<i class="k">dyn</i> <i class="t">Sessions</i>&gt;) -&gt; <i class="k">Self</i> {
+        <i class="k">Self</i> { users, sessions }
+    }
+}
+
+<i class="c">/// Without the session store nobody can be authenticated, so refuse the call.</i>
+<i class="k">fn</i> <i class="f">unavailable</i>(error: <i class="t">Box</i>&lt;<i class="k">dyn</i> std::error::<i class="t">Error</i> + <i class="t">Send</i> + <i class="t">Sync</i>&gt;) -&gt; <i class="t">Status</i> {
+    <i class="m">eprintln!</i>(<i class="s">&quot;session store failed: {error}&quot;</i>);
+    <i class="t">Status</i>::<i class="f">unavailable</i>(<i class="s">&quot;session store is unavailable&quot;</i>)
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/auth-service/auth.rs</b><span>replace <code>        let session_token = self
+            .sessions</code></span></figcaption><pre tabindex="0"><code>        <i class="k">let</i> session_token =
+            <i class="k">self</i>.sessions.<i class="f">create_session</i>(&amp;user_uuid).<i class="k">await</i>.<i class="f">map_err</i>(unavailable)?;</code></pre></figure>
+<figure class="code"><figcaption><b>src/auth-service/auth.rs</b><span>replace <code>        self.sessions
+            .lock()</code></span></figcaption><pre tabindex="0"><code>        <i class="k">self</i>.sessions
+            .<i class="f">delete_session</i>(&amp;request.<i class="f">into_inner</i>().session_token)
+            .<i class="k">await</i>
+            .<i class="f">map_err</i>(unavailable)?;</code></pre></figure>
+<p>The test helpers need the same small change:</p>
+<figure class="code"><figcaption><b>src/auth-service/auth.rs</b><span>replace the line <code>            Box::new(Mutex::new(SessionsImpl::default())),</code></span></figcaption><pre tabindex="0"><code>            <i class="t">Box</i>::<i class="f">new</i>(<i class="t">SessionsImpl</i>::<i class="f">default</i>()),</code></pre></figure>
+<figure class="code"><figcaption><b>src/auth-service/auth.rs</b><span>replace <code>    fn user_of</code></span></figcaption><pre tabindex="0"><code>    <i class="k">async</i> <i class="k">fn</i> <i class="f">user_of</i>(service: &amp;<i class="t">AuthService</i>, token: &amp;str) -&gt; <i class="t">Option</i>&lt;<i class="t">String</i>&gt; {
+        service.sessions.<i class="f">get_user</i>(token).<i class="k">await</i>.<i class="f">unwrap</i>()
+    }</code></pre></figure>
+<figure class="code"><figcaption><b>src/auth-service/auth.rs</b><span>replace the line <code>assert_eq!(user_of(&amp;service, &amp;reply.session_token), Some(reply.user_uuid));</code></span></figcaption><pre tabindex="0"><code>        <i class="m">assert_eq!</i>(<i class="f">user_of</i>(&amp;service, &amp;reply.session_token).<i class="k">await</i>, <i class="t">Some</i>(reply.user_uuid));</code></pre></figure>
+<figure class="code"><figcaption><b>src/auth-service/auth.rs</b><span>replace the line <code>assert_eq!(user_of(&amp;service, &amp;session_token), None);</code></span></figcaption><pre tabindex="0"><code>        <i class="m">assert_eq!</i>(<i class="f">user_of</i>(&amp;service, &amp;session_token).<i class="k">await</i>, <i class="t">None</i>);</code></pre></figure>
+<figure class="code"><figcaption><b>src/auth-service/main.rs</b><span>replace the line <code>        Box::new(Mutex::new(SessionsImpl::default())),</code></span></figcaption><pre tabindex="0"><code>        <i class="t">Box</i>::<i class="f">new</i>(<i class="t">SessionsImpl</i>::<i class="f">default</i>()),</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test --bin auth</code></figcaption><pre tabindex="0">test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<p>There is one test fewer, because the two session tests became one shared contract test.</p>
+<h3 id="check-the-failure-path">Check the failure path</h3>
+<p><code>unavailable</code> is new behaviour that arrived with the refactor, so pin it down with a test. Because the code already exists, prove that the test <em>can</em> fail: change <code>Status::unavailable</code> to <code>Status::internal</code>, see red, and change it back.</p>
+<figure class="code"><figcaption><b>src/auth-service/auth.rs</b><span>add at the end of <code>mod tests</code></span></figcaption><pre tabindex="0"><code>    <i class="k">struct</i> <i class="t">BrokenSessions</i>;
+
+    <i class="a">#[tonic::async_trait]</i>
+    <i class="k">impl</i> <i class="t">Sessions</i> <i class="k">for</i> <i class="t">BrokenSessions</i> {
+        <i class="k">async</i> <i class="k">fn</i> <i class="f">create_session</i>(&amp;<i class="k">self</i>, _: &amp;str) -&gt; <i class="k">crate</i>::sessions::<i class="t">SessionResult</i>&lt;<i class="t">String</i>&gt; {
+            <i class="t">Err</i>(<i class="s">&quot;down&quot;</i>.<i class="f">into</i>())
+        }
+        <i class="k">async</i> <i class="k">fn</i> <i class="f">get_user</i>(&amp;<i class="k">self</i>, _: &amp;str) -&gt; <i class="k">crate</i>::sessions::<i class="t">SessionResult</i>&lt;<i class="t">Option</i>&lt;<i class="t">String</i>&gt;&gt; {
+            <i class="t">Err</i>(<i class="s">&quot;down&quot;</i>.<i class="f">into</i>())
+        }
+        <i class="k">async</i> <i class="k">fn</i> <i class="f">delete_session</i>(&amp;<i class="k">self</i>, _: &amp;str) -&gt; <i class="k">crate</i>::sessions::<i class="t">SessionResult</i>&lt;()&gt; {
+            <i class="t">Err</i>(<i class="s">&quot;down&quot;</i>.<i class="f">into</i>())
+        }
+    }
+
+    <i class="a">#[tokio::test]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">sign_in_should_be_refused_without_a_session_store</i>() {
+        <i class="k">let</i> users = <i class="t">Box</i>::<i class="f">new</i>(<i class="t">Mutex</i>::<i class="f">new</i>(<i class="t">UsersImpl</i>::<i class="f">default</i>()));
+        <i class="k">let</i> service = <i class="t">AuthService</i>::<i class="f">new</i>(users, <i class="t">Box</i>::<i class="f">new</i>(<i class="t">BrokenSessions</i>));
+        <i class="f">sign_up</i>(&amp;service, <i class="s">&quot;alice&quot;</i>, <i class="s">&quot;secret&quot;</i>).<i class="k">await</i>;
+
+        <i class="k">let</i> request = <i class="t">SignInRequest</i> { username: <i class="s">&quot;alice&quot;</i>.<i class="f">to_owned</i>(), password: <i class="s">&quot;secret&quot;</i>.<i class="f">to_owned</i>() };
+        <i class="k">let</i> status = service.<i class="f">sign_in</i>(<i class="t">Request</i>::<i class="f">new</i>(request)).<i class="k">await</i>.<i class="f">unwrap_err</i>();
+
+        <i class="m">assert_eq!</i>(status.<i class="f">code</i>(), tonic::<i class="t">Code</i>::<i class="t">Unavailable</i>);
+        <i class="m">assert!</i>(!status.<i class="f">message</i>().<i class="f">contains</i>(<i class="s">&quot;down&quot;</i>), <i class="s">&quot;internal details should stay private&quot;</i>);
+    }</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test --bin auth</code></figcaption><pre tabindex="0">test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<h3 id="red-the-same-contract-on-redis">Red: the same contract, on Redis</h3>
+<figure class="code"><figcaption><span>Terminal</span></figcaption><pre tabindex="0"><code>docker run --name auth-redis -p <i class="n">6379</i>:<i class="n">6379</i> -d redis:<i class="n">7</i></code></pre></figure>
+<figure class="code"><figcaption><b>Cargo.toml</b><span>replace the line <code>clap =</code></span></figcaption><pre tabindex="0"><code>clap = { version = <i class="s">&quot;4.2&quot;</i>, features = [<i class="s">&quot;derive&quot;</i>] }
+redis = { version = <i class="s">&quot;1&quot;</i>, features = [<i class="s">&quot;tokio-comp&quot;</i>, <i class="s">&quot;connection-manager&quot;</i>] }</code></pre></figure>
+<figure class="code"><figcaption><b>src/auth-service/sessions.rs</b><span>add at the end of <code>mod tests</code></span></figcaption><pre tabindex="0"><code>    <i class="k">const</i> <i class="t">TEST_REDIS</i>: &amp;str = <i class="s">&quot;redis://127.0.0.1:6379&quot;</i>;
+
+    <i class="a">#[tokio::test]</i>
+    <i class="a">#[ignore = &quot;needs a Redis server; run with: cargo test -- --ignored&quot;]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">redis_sessions_should_follow_the_contract</i>() {
+        <i class="f">check_contract</i>(<i class="t">RedisSessions</i>::<i class="f">connect</i>(<i class="t">TEST_REDIS</i>, <i class="n">60</i>).<i class="k">await</i>.<i class="f">unwrap</i>()).<i class="k">await</i>;
+    }
+
+    <i class="a">#[tokio::test]</i>
+    <i class="a">#[ignore = &quot;needs a Redis server; run with: cargo test -- --ignored&quot;]</i>
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">redis_sessions_should_survive_a_restart_and_expire</i>() {
+        <i class="k">let</i> before = <i class="t">RedisSessions</i>::<i class="f">connect</i>(<i class="t">TEST_REDIS</i>, <i class="n">1</i>).<i class="k">await</i>.<i class="f">unwrap</i>();
+        <i class="k">let</i> token = before.<i class="f">create_session</i>(<i class="s">&quot;alice-id&quot;</i>).<i class="k">await</i>.<i class="f">unwrap</i>();
+        <i class="f">drop</i>(before);
+
+        <i class="k">let</i> after = <i class="t">RedisSessions</i>::<i class="f">connect</i>(<i class="t">TEST_REDIS</i>, <i class="n">1</i>).<i class="k">await</i>.<i class="f">unwrap</i>();
+        <i class="m">assert_eq!</i>(after.<i class="f">get_user</i>(&amp;token).<i class="k">await</i>.<i class="f">unwrap</i>(), <i class="t">Some</i>(<i class="s">&quot;alice-id&quot;</i>.<i class="f">to_owned</i>()));
+
+        tokio::time::<i class="f">sleep</i>(std::time::<i class="t">Duration</i>::<i class="f">from_millis</i>(<i class="n">1200</i>)).<i class="k">await</i>;
+        <i class="m">assert_eq!</i>(after.<i class="f">get_user</i>(&amp;token).<i class="k">await</i>.<i class="f">unwrap</i>(), <i class="t">None</i>);
+    }</code></pre></figure>
+<figure class="run red"><figcaption><b>Red</b><code>$ cargo test --bin auth -- --include-ignored</code></figcaption><pre tabindex="0">error[E0433]: cannot find type `RedisSessions` in this scope
+error: could not compile `auth-microservices` (bin &quot;auth&quot; test) due to 3 previous errors</pre></figure>
+<h3 id="green-7">Green</h3>
+<figure class="code"><figcaption><b>src/auth-service/sessions.rs</b><span>replace <code>pub struct SessionsImpl</code></span></figcaption><pre tabindex="0"><code><i class="k">pub</i> <i class="k">struct</i> <i class="t">SessionsImpl</i> {
+    token_to_user: <i class="t">Mutex</i>&lt;<i class="t">HashMap</i>&lt;<i class="t">String</i>, <i class="t">String</i>&gt;&gt;,
+}
+
+<i class="c">/// Keeps sessions in Redis, where they outlive this process and expire on their own.</i>
+<i class="k">pub</i> <i class="k">struct</i> <i class="t">RedisSessions</i> {
+    connection: <i class="t">ConnectionManager</i>,
+    ttl_seconds: u64,
+}
+
+<i class="k">impl</i> <i class="t">RedisSessions</i> {
+    <i class="k">pub</i> <i class="k">async</i> <i class="k">fn</i> <i class="f">connect</i>(url: &amp;str, ttl_seconds: u64) -&gt; <i class="t">SessionResult</i>&lt;<i class="k">Self</i>&gt; {
+        <i class="k">let</i> config = <i class="t">ConnectionManagerConfig</i>::<i class="f">new</i>()
+            .<i class="f">set_connection_timeout</i>(<i class="t">Some</i>(<i class="t">Duration</i>::<i class="f">from_secs</i>(<i class="n">1</i>)))
+            .<i class="f">set_response_timeout</i>(<i class="t">Some</i>(<i class="t">Duration</i>::<i class="f">from_secs</i>(<i class="n">1</i>)))
+            .<i class="f">set_number_of_retries</i>(<i class="n">1</i>);
+        <i class="k">let</i> client = redis::<i class="t">Client</i>::<i class="f">open</i>(url)?;
+        <i class="k">let</i> connection = <i class="t">ConnectionManager</i>::<i class="f">new_with_config</i>(client, config).<i class="k">await</i>?;
+        <i class="t">Ok</i>(<i class="k">Self</i> { connection, ttl_seconds })
+    }
+}
+
+<i class="k">fn</i> <i class="f">key</i>(session_token: &amp;str) -&gt; <i class="t">String</i> {
+    <i class="m">format!</i>(<i class="s">&quot;session:{session_token}&quot;</i>)
+}
+
+<i class="a">#[tonic::async_trait]</i>
+<i class="k">impl</i> <i class="t">Sessions</i> <i class="k">for</i> <i class="t">RedisSessions</i> {
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">create_session</i>(&amp;<i class="k">self</i>, user_uuid: &amp;str) -&gt; <i class="t">SessionResult</i>&lt;<i class="t">String</i>&gt; {
+        <i class="k">let</i> token = <i class="t">Uuid</i>::<i class="f">new_v4</i>().<i class="f">to_string</i>();
+        <i class="k">let</i> <i class="k">mut</i> connection = <i class="k">self</i>.connection.<i class="f">clone</i>();
+        <i class="k">let</i> () = connection.<i class="f">set_ex</i>(<i class="f">key</i>(&amp;token), user_uuid, <i class="k">self</i>.ttl_seconds).<i class="k">await</i>?;
+        <i class="t">Ok</i>(token)
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">get_user</i>(&amp;<i class="k">self</i>, session_token: &amp;str) -&gt; <i class="t">SessionResult</i>&lt;<i class="t">Option</i>&lt;<i class="t">String</i>&gt;&gt; {
+        <i class="t">Ok</i>(<i class="k">self</i>.connection.<i class="f">clone</i>().<i class="f">get</i>(<i class="f">key</i>(session_token)).<i class="k">await</i>?)
+    }
+
+    <i class="k">async</i> <i class="k">fn</i> <i class="f">delete_session</i>(&amp;<i class="k">self</i>, session_token: &amp;str) -&gt; <i class="t">SessionResult</i>&lt;()&gt; {
+        <i class="t">Ok</i>(<i class="k">self</i>.connection.<i class="f">clone</i>().<i class="f">del</i>(<i class="f">key</i>(session_token)).<i class="k">await</i>?)
+    }
+}</code></pre></figure>
+<figure class="code"><figcaption><b>src/auth-service/sessions.rs</b><span>replace the line <code>use std::{collections::HashMap, error::Error, sync::Mutex};</code></span></figcaption><pre tabindex="0"><code><i class="k">use</i> std::{collections::<i class="t">HashMap</i>, error::<i class="t">Error</i>, sync::<i class="t">Mutex</i>, time::<i class="t">Duration</i>};
+
+<i class="k">use</i> redis::{
+    aio::{<i class="t">ConnectionManager</i>, <i class="t">ConnectionManagerConfig</i>},
+    <i class="t">AsyncCommands</i>,
+};</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test --bin auth -- --include-ignored</code></figcaption><pre tabindex="0">test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<ul><li><code>SETEX</code> stores a value and its lifetime in one step, so a session can never be left without an expiry.</li><li>The prefix <code>session:</code> keeps these keys apart from others in the same Redis.</li><li><code>let () = ...</code> tells Rust which type to convert the reply into. Redis commands are generic over their return type, and here you want nothing back.</li><li><code>redis::Error</code> becomes <code>Box&lt;dyn Error&gt;</code> through the same <code>From</code> conversion that <code>?</code> always uses.</li></ul>
+<h3 id="choose-the-store-at-start-up">Choose the store at start-up</h3>
+<figure class="code"><figcaption><b>src/auth-service/main.rs</b><span>write the whole file</span></figcaption><pre tabindex="0"><code><i class="k">use</i> std::sync::<i class="t">Mutex</i>;
+
+<i class="k">mod</i> auth;
+<i class="k">mod</i> sessions;
+<i class="k">mod</i> users;
+
+<i class="k">use</i> auth::{server, <i class="t">AuthService</i>};
+<i class="k">use</i> sessions::{<i class="t">RedisSessions</i>, <i class="t">Sessions</i>, <i class="t">SessionsImpl</i>};
+<i class="k">use</i> users::<i class="t">UsersImpl</i>;
+
+<i class="k">const</i> <i class="t">SESSION_TTL_SECONDS</i>: u64 = <i class="n">60</i> * <i class="n">60</i>;
+
+<i class="a">#[tokio::main]</i>
+<i class="k">async</i> <i class="k">fn</i> <i class="f">main</i>() -&gt; <i class="t">Result</i>&lt;(), <i class="t">Box</i>&lt;<i class="k">dyn</i> std::error::<i class="t">Error</i> + <i class="t">Send</i> + <i class="t">Sync</i>&gt;&gt; {
+    <i class="k">let</i> sessions: <i class="t">Box</i>&lt;<i class="k">dyn</i> <i class="t">Sessions</i>&gt; = <i class="k">match</i> std::env::<i class="f">var</i>(<i class="s">&quot;REDIS_URL&quot;</i>) {
+        <i class="t">Ok</i>(url) =&gt; <i class="t">Box</i>::<i class="f">new</i>(<i class="t">RedisSessions</i>::<i class="f">connect</i>(&amp;url, <i class="t">SESSION_TTL_SECONDS</i>).<i class="k">await</i>?),
+        <i class="t">Err</i>(_) =&gt; {
+            <i class="m">println!</i>(<i class="s">&quot;REDIS_URL is not set: sessions will be lost on restart&quot;</i>);
+            <i class="t">Box</i>::<i class="f">new</i>(<i class="t">SessionsImpl</i>::<i class="f">default</i>())
+        }
+    };
+    <i class="k">let</i> auth_service = <i class="t">AuthService</i>::<i class="f">new</i>(<i class="t">Box</i>::<i class="f">new</i>(<i class="t">Mutex</i>::<i class="f">new</i>(<i class="t">UsersImpl</i>::<i class="f">default</i>())), sessions);
+
+    <i class="m">println!</i>(<i class="s">&quot;auth service listening on port 50051&quot;</i>);
+    tonic::transport::<i class="t">Server</i>::<i class="f">builder</i>()
+        .<i class="f">add_service</i>(<i class="f">server</i>(auth_service))
+        .<i class="f">serve</i>(<i class="s">&quot;[::]:50051&quot;</i>.<i class="f">parse</i>()?)
+        .<i class="k">await</i>?;
+
+    <i class="t">Ok</i>(())
+}</code></pre></figure>
+<p>If <code>REDIS_URL</code> is set but Redis can't be reached, the program stops with an error. Quietly falling back to memory would bring back the problem you just solved, without telling anyone.</p>
+<figure class="code"><figcaption><b>docker-compose.yaml</b><span>write the whole file</span></figcaption><pre tabindex="0"><code>services:
+  redis:
+    image: redis:<i class="n">7</i>
+    restart: always
+  auth:
+    build:
+      context: .
+      target: auth
+    restart: always
+    environment:
+      REDIS_URL: redis://redis:<i class="n">6379</i>
+    ports:
+      - <i class="s">&quot;50051:50051&quot;</i>
+    depends_on:
+      - redis
+  health-check:
+    build:
+      context: .
+      target: health-check
+    restart: always
+    environment:
+      AUTH_SERVICE_HOST_NAME: auth
+    depends_on:
+      - auth</code></pre></figure>
+<figure class="run green"><figcaption><b>Green</b><code>$ cargo test</code></figcaption><pre tabindex="0">test result: ok. 12 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</pre></figure>
+<figure class="code"><figcaption><span>Terminal: look inside</span></figcaption><pre tabindex="0"><code>REDIS_URL=redis://<i class="n">127</i>.<i class="n">0</i>.<i class="n">0</i>.<i class="n">1</i>:<i class="n">6379</i> cargo run --bin auth
+
+<i class="c"># after signing in from another terminal</i>
+redis-cli KEYS &#x27;session:*&#x27;
+redis-cli TTL session:PASTE_THE_TOKEN</code></pre></figure>
+<h2 id="where-to-go-next">Where to go next</h2>
+<p>Start each one with a failing test.</p>
+<ul><li><strong>Users in Postgres.</strong> Users still vanish on restart. The <code>Users</code> trait is the seam, and <a href="2-stackoverflow-axum.html">the Axum tutorial</a> shows the DAO.</li><li><strong>Free the async threads.</strong> Hashing keeps a Tokio thread busy, and does it while holding the users lock. Move it into <code>tokio::task::spawn_blocking</code>.</li><li><strong>A <code>GetUser</code> call.</strong> Add it to the <code>.proto</code> file so other services can check a token. The trait method is waiting.</li><li><strong>Encryption.</strong> Passwords currently cross the network in the clear. Tonic supports TLS through <code>ServerTlsConfig</code>.</li></ul>
+</main></div>
+</body></html>
